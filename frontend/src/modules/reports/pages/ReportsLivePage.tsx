@@ -1,7 +1,9 @@
 // Báo cáo tổng hợp — nối API thật (/reports/summary)
-import { Card, Col, Row, Statistic, Table, Tag } from 'antd';
+import { Card, Col, Row, Table, Tag } from 'antd';
+import { BarChartOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { PageScaffold } from '@/shared/components/PageScaffold';
+import { OperationalOverviewCard } from '@/shared/components/OperationalOverviewCard';
 import { formatNumber } from '@/shared/utils/formatters';
 import { useSummary } from '../hooks/useSummary';
 import type { ProviderStat, SummaryDto } from '../api/summary.api';
@@ -47,13 +49,12 @@ export function ReportsLivePage() {
       title="Báo cáo tổng hợp"
       description="Tổng hợp WU/MG, ngoại tệ, quỹ, ngân hàng, công nợ từ dữ liệu thực tế."
       moduleName="reports"
+      bannerContent={<OperationalOverviewCard embedded showHeader={false} loading={isLoading} eyebrow="Tổng quan báo cáo" title="Quỹ và giao dịch" icon={<BarChartOutlined />} metrics={[
+        { label: 'Quỹ VND', value: `${vnd(data?.cash.vnd ?? 0)} VND` },
+        { label: 'Quỹ USD', value: `${vnd(data?.cash.usd ?? 0)} USD` },
+        { label: 'FX mua/bán', value: `${t?.fx.buyCount ?? 0}/${t?.fx.sellCount ?? 0}` },
+      ]} />}
     >
-      <Row gutter={[16, 16]}>
-        <Col xs={24} md={8}><Card loading={isLoading}><Statistic title="Quỹ VND" value={data?.cash.vnd ?? 0} formatter={(v) => vnd(Number(v))} /></Card></Col>
-        <Col xs={24} md={8}><Card loading={isLoading}><Statistic title="Quỹ USD" value={data?.cash.usd ?? 0} formatter={(v) => vnd(Number(v))} suffix="$" /></Card></Col>
-        <Col xs={24} md={8}><Card loading={isLoading}><Statistic title="FX mua/bán" value={`${t?.fx.buyCount ?? 0}/${t?.fx.sellCount ?? 0}`} /></Card></Col>
-      </Row>
-
       <Card title="Báo cáo WU / MoneyGram" size="small" className="mt-4">
         <Table rowKey="key" size="small" pagination={false} loading={isLoading} columns={provCols} dataSource={provRows} />
       </Card>

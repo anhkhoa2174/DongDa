@@ -245,24 +245,28 @@ export function ReconciliationWorkspacePage({ provider }: { provider: 'WU' | 'MG
         : `Chọn các bản ${provider} do chi nhánh gửi, kiểm tra lại và tạo bản đối chiếu cuối cùng.`}
       moduleName="reconciliation"
       extra={<Tag color="gold">{isBranchUser ? 'LỚP CHI NHÁNH' : 'LỚP TỔNG HỢP'}</Tag>}
+      bannerContent={(
+        <>
+          <OperationalOverviewCard embedded
+            className="mt-4"
+            eyebrow={isBranchUser ? 'ĐỐI CHIẾU CHI NHÁNH' : 'ĐỐI CHIẾU TOÀN HỆ THỐNG'}
+            title={`Journal ${provider}`}
+            icon={<FileSearchOutlined />}
+            meta={isBranchUser ? (user?.branchName ?? branchLabel(ownBranchId) ?? 'Chi nhánh hiện tại') : 'GĐ/KTTH kiểm tra và chốt bản cuối'}
+            aside={<Tag color={canRun ? 'gold' : 'default'}>{canRun ? 'ĐƯỢC THAO TÁC' : 'CHỈ XEM'}</Tag>}
+            metrics={isBranchUser ? [
+              { label: 'Dòng đã nhập', value: String(journalRows.filter((row) => row?.code).length), note: 'Journal đang chuẩn bị', icon: <UploadOutlined /> },
+              { label: 'Bản đã gửi', value: String(visibleRuns.length), note: `Lịch sử ${provider}`, icon: <HistoryOutlined /> },
+              { label: 'Lần gần nhất', value: latestRun ? `${latestRun.matchedCount}/${latestRun.totalCount}` : '—', note: latestRun ? runPeriodLabel(latestRun) : 'Chưa đối chiếu', icon: <CheckCircleOutlined /> },
+            ] : [
+              { label: 'Chờ tổng hợp', value: String(submittedBranchRuns.length), note: `Bản ${provider} từ chi nhánh`, icon: <ClockCircleOutlined /> },
+              { label: 'Đang chọn', value: String(selectedBranchRunIds.length), note: 'Cùng khoảng ngày và loại tiền', icon: <ApartmentOutlined /> },
+              { label: 'Bản cuối', value: String(visibleRuns.length), note: 'Đã tạo trên hệ thống', icon: <CheckCircleOutlined /> },
+            ]}
+          />
+        </>
+      )}
     >
-      <OperationalOverviewCard
-        className="mt-4"
-        eyebrow={isBranchUser ? 'ĐỐI CHIẾU CHI NHÁNH' : 'ĐỐI CHIẾU TOÀN HỆ THỐNG'}
-        title={`Journal ${provider}`}
-        icon={<FileSearchOutlined />}
-        meta={isBranchUser ? (user?.branchName ?? branchLabel(ownBranchId) ?? 'Chi nhánh hiện tại') : 'GĐ/KTTH kiểm tra và chốt bản cuối'}
-        aside={<Tag color={canRun ? 'gold' : 'default'}>{canRun ? 'ĐƯỢC THAO TÁC' : 'CHỈ XEM'}</Tag>}
-        metrics={isBranchUser ? [
-          { label: 'Dòng đã nhập', value: String(journalRows.filter((row) => row?.code).length), note: 'Journal đang chuẩn bị', icon: <UploadOutlined /> },
-          { label: 'Bản đã gửi', value: String(visibleRuns.length), note: `Lịch sử ${provider}`, icon: <HistoryOutlined /> },
-          { label: 'Lần gần nhất', value: latestRun ? `${latestRun.matchedCount}/${latestRun.totalCount}` : '—', note: latestRun ? runPeriodLabel(latestRun) : 'Chưa đối chiếu', icon: <CheckCircleOutlined /> },
-        ] : [
-          { label: 'Chờ tổng hợp', value: String(submittedBranchRuns.length), note: `Bản ${provider} từ chi nhánh`, icon: <ClockCircleOutlined /> },
-          { label: 'Đang chọn', value: String(selectedBranchRunIds.length), note: 'Cùng khoảng ngày và loại tiền', icon: <ApartmentOutlined /> },
-          { label: 'Bản cuối', value: String(visibleRuns.length), note: 'Đã tạo trên hệ thống', icon: <CheckCircleOutlined /> },
-        ]}
-      />
 
       <Row gutter={[16, 16]} className="mt-4">
         <Col xs={24} xl={isBranchUser ? 24 : 9}>

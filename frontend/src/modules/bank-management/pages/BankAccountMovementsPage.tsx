@@ -115,21 +115,25 @@ export function BankAccountMovementsPage() {
           {canManage && <Button className="bank-action bank-action--transfer" icon={<SwapOutlined />} onClick={() => setInternalTransferOpen(true)}>CK nội bộ</Button>}
         </Space>
       )}
+      bannerContent={(
+        <>
+          <OperationalOverviewCard embedded
+            eyebrow={`${account.bankCode} · ${account.currencyCode}`}
+            title={account.accountName}
+            icon={<BankOutlined />}
+            meta={`${account.bankName} · STK ${account.accountNo}`}
+            aside={<Tag className="bank-account-branch-tag">{account.branchCode ? `${account.branchCode} - ${account.branchName ?? ''}` : 'Chưa gán chi nhánh'}</Tag>}
+            metrics={[
+              { label: 'Số dư hiện tại', value: formatAccountMoney(account, account.currentBalance), note: account.currencyCode, icon: <DollarOutlined /> },
+              { label: 'Tiền vào hôm nay', value: formatAccountMoney(account, todayIn), note: `${todayMovements.filter((m) => movementMeta[m.movementType]?.inflow).length} biến động`, icon: <ArrowDownOutlined /> },
+              { label: 'Tiền ra hôm nay', value: formatAccountMoney(account, todayOut), note: `${todayMovements.filter((m) => !movementMeta[m.movementType]?.inflow).length} biến động`, icon: <ArrowUpOutlined /> },
+              { label: 'Ngày nghiệp vụ', value: dayjs().format('DD/MM/YYYY'), note: `${todayMovements.length} biến động hôm nay`, icon: <CalendarOutlined /> },
+            ]}
+          />
+        </>
+      )}
     >
       <Space direction="vertical" size={16} className="w-full">
-        <OperationalOverviewCard
-          eyebrow={`${account.bankCode} · ${account.currencyCode}`}
-          title={account.accountName}
-          icon={<BankOutlined />}
-          meta={`${account.bankName} · STK ${account.accountNo}`}
-          aside={<Tag className="bank-account-branch-tag">{account.branchCode ? `${account.branchCode} - ${account.branchName ?? ''}` : 'Chưa gán chi nhánh'}</Tag>}
-          metrics={[
-            { label: 'Số dư hiện tại', value: formatAccountMoney(account, account.currentBalance), note: account.currencyCode, icon: <DollarOutlined /> },
-            { label: 'Tiền vào hôm nay', value: formatAccountMoney(account, todayIn), note: `${todayMovements.filter((m) => movementMeta[m.movementType]?.inflow).length} biến động`, icon: <ArrowDownOutlined /> },
-            { label: 'Tiền ra hôm nay', value: formatAccountMoney(account, todayOut), note: `${todayMovements.filter((m) => !movementMeta[m.movementType]?.inflow).length} biến động`, icon: <ArrowUpOutlined /> },
-            { label: 'Ngày nghiệp vụ', value: dayjs().format('DD/MM/YYYY'), note: `${todayMovements.length} biến động hôm nay`, icon: <CalendarOutlined /> },
-          ]}
-        />
 
         <Card
           title={<span className="section-card-title"><BankOutlined /> Lịch sử biến động số dư</span>}

@@ -267,7 +267,7 @@ function sparkline(values: number[]) {
   return values.map((value) => Math.round(18 + ((value - min) / range) * 82));
 }
 
-export function CompanyDashboardPage() {
+export function CompanyDashboardPage({ pageTitle, pageDescription }: { pageTitle: string; pageDescription: string }) {
   const navigate = useNavigate();
   const dashboardDate = dayjs().format('YYYY-MM-DD');
   const { data: dashboard, isLoading: isDashboardLoading } = useCompanyDashboard(dashboardDate);
@@ -384,8 +384,8 @@ export function CompanyDashboardPage() {
   ];
 
   return (
-    <Space direction="vertical" size={16} className="w-full">
-      <BalanceOverviewCard
+    <PageScaffold title={pageTitle} description={pageDescription} moduleName="dashboard" bannerContent={(
+      <BalanceOverviewCard embedded
         loading={isDashboardLoading}
         eyebrow="Tổng vốn công ty"
         amount={formatExchangeRate(overview?.totalCapitalVnd ?? 0, 0)}
@@ -411,160 +411,164 @@ export function CompanyDashboardPage() {
           { label: 'Tỷ giá', icon: <CheckCircleOutlined />, onClick: () => navigate('/exchange-rate') },
         ]}
       />
+    )}>
+      <Space direction="vertical" size={16} className="w-full">
 
-      <KpiGrid items={operationKpis} loading={isDashboardLoading} />
+        <KpiGrid items={operationKpis} loading={isDashboardLoading} />
 
-      <Row gutter={[16, 16]} align="stretch">
-        <Col xs={24} xl={17} className="flex">
-          <Card
-            loading={isSummaryLoading}
-            title="Bảng tổng hợp nghiệp vụ hôm nay"
-            extra={<Typography.Text type="secondary">Tự cập nhật mỗi 15 giây</Typography.Text>}
-            className="w-full"
-          >
-            <Table<OperationSummaryRow>
-              columns={operationColumns}
-              dataSource={operationRows}
-              rowKey="key"
-              pagination={false}
-              scroll={{ x: 720 }}
-            />
-          </Card>
-        </Col>
-        <Col xs={24} xl={7} className="flex">
-          <Card
-            loading={isSummaryLoading}
-            title="Cảnh báo vận hành"
-            extra={<Tag color={(summary?.alerts.length ?? 0) > 0 ? 'gold' : 'green'}>{summary?.alerts.length ?? 0}</Tag>}
-            className="w-full"
-          >
-            {(summary?.alerts.length ?? 0) === 0 ? (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không có cảnh báo" />
-            ) : (
-              <Space direction="vertical" size={10} className="w-full">
-                {summary?.alerts.map((alert, index) => (
-                  <Alert
-                    key={`${alert.type}-${index}`}
-                    type={alert.level === 'error' ? 'error' : 'warning'}
-                    showIcon
-                    message={alert.message}
-                  />
-                ))}
-              </Space>
-            )}
-          </Card>
-        </Col>
-      </Row>
-
-      <Row gutter={[16, 16]}>
-        <Col xs={24} xl={16}>
-          <Card
-            loading={isDashboardLoading}
-            title="Biến động vốn công ty 7 ngày"
-            extra={<Typography.Text type="secondary">Quy đổi theo tỷ giá áp dụng từng ngày</Typography.Text>}
-          >
-            <div className="h-80">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={capitalTrend} margin={{ top: 16, right: 16, bottom: 0, left: 12 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="label" />
-                  <YAxis
-                    width={94}
-                    domain={capitalDomain}
-                    allowDataOverflow
-                    tickFormatter={(value: number) => `${formatExchangeRate(value / 1_000_000_000, 4)} tỷ`}
-                  />
-                  <Tooltip formatter={(value: number) => [formatVnd(value), 'Tổng vốn']} />
-                  <Bar dataKey="valueVnd" name="Tổng vốn công ty" fill="#f5b301" radius={[5, 5, 0, 0]} maxBarSize={64} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </Card>
-        </Col>
-        <Col xs={24} xl={8}>
-          <Card loading={isDashboardLoading} title="Cơ cấu giao dịch hôm nay">
-            <div className="h-80">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie data={transactionMix} dataKey="value" nameKey="name" innerRadius={64} outerRadius={104} paddingAngle={3} label>
-                    {transactionMix.map((entry, index) => <Cell key={entry.name} fill={mixColors[index % mixColors.length]} />)}
-                  </Pie>
-                  <Tooltip />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-          </Card>
-        </Col>
-      </Row>
-
-      <Row gutter={[16, 16]}>
-        <Col xs={24} xl={8} className="flex">
-          <Card
-            loading={isSummaryLoading}
-            title="Tồn quỹ toàn hệ thống"
-            extra={<Tag>{systemFundA.length} ngoại tệ có tồn</Tag>}
-            className="w-full"
-          >
-            <Space direction="vertical" size={16} className="w-full">
-              <section className="w-full">
-                <div className="mb-2 flex items-center justify-between gap-3">
-                  <Typography.Text strong>Quỹ gốc</Typography.Text>
-                  <Tag color="gold">VND · USD</Tag>
-                </div>
-                <Table
-                  columns={systemFundColumns}
-                  dataSource={baseFundBalances}
-                  rowKey="currency"
-                  pagination={false}
-                  size="small"
-                />
-              </section>
-              <section className="w-full border-t border-slate-200 pt-4">
-                <div className="mb-2 flex items-center justify-between gap-3">
-                  <Typography.Text strong>Quỹ A</Typography.Text>
-                  <Tag>{systemFundA.length} loại tiền</Tag>
-                </div>
-                <Table
-                  columns={systemFundColumns}
-                  dataSource={systemFundA}
-                  rowKey="currency"
-                  pagination={false}
-                  size="small"
-                  locale={{ emptyText: 'Chưa có ngoại tệ tồn Quỹ A' }}
-                />
-              </section>
-            </Space>
-          </Card>
-        </Col>
-        <Col xs={24} xl={16} className="flex">
-          <Card
-            loading={isDashboardLoading}
-            title="Danh sách tỷ giá đang áp dụng"
-            extra={<Typography.Text type="secondary">Tối đa {MAX_VISIBLE_RATES} tỷ giá</Typography.Text>}
-            className="w-full"
-          >
-            <Space direction="vertical" size={12} className="w-full">
-              <div className="flex items-center justify-between gap-3">
-                <Space>
-                  <Tag color="green">● ACTIVE</Tag>
-                  <Typography.Text type="secondary">Cập nhật {dashboard?.ratesUpdatedAt ? formatDateTime(dashboard.ratesUpdatedAt) : 'chưa có dữ liệu'}</Typography.Text>
+        <Row gutter={[16, 16]} align="stretch">
+          <Col xs={24} xl={17} className="flex">
+            <Card
+              loading={isSummaryLoading}
+              title="Bảng tổng hợp nghiệp vụ hôm nay"
+              extra={<Typography.Text type="secondary">Tự cập nhật mỗi 15 giây</Typography.Text>}
+              className="w-full"
+            >
+              <Table<OperationSummaryRow>
+                columns={operationColumns}
+                dataSource={operationRows}
+                rowKey="key"
+                pagination={false}
+                scroll={{ x: 720 }}
+              />
+            </Card>
+          </Col>
+          <Col xs={24} xl={7} className="flex">
+            <Card
+              loading={isSummaryLoading}
+              title="Cảnh báo vận hành"
+              extra={<Tag color={(summary?.alerts.length ?? 0) > 0 ? 'gold' : 'green'}>{summary?.alerts.length ?? 0}</Tag>}
+              className="w-full"
+            >
+              {(summary?.alerts.length ?? 0) === 0 ? (
+                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không có cảnh báo" />
+              ) : (
+                <Space direction="vertical" size={10} className="w-full">
+                  {summary?.alerts.map((alert, index) => (
+                    <Alert
+                      key={`${alert.type}-${index}`}
+                      type={alert.level === 'error' ? 'error' : 'warning'}
+                      showIcon
+                      message={alert.message}
+                    />
+                  ))}
                 </Space>
-                {hiddenRateCount > 0 && <Tag>+{hiddenRateCount} tỷ giá khác</Tag>}
-              </div>
-              <Table columns={rateColumns} dataSource={visibleRates} rowKey="key" pagination={false} size="small" scroll={{ x: 900 }} />
-            </Space>
-          </Card>
-        </Col>
-      </Row>
+              )}
+            </Card>
+          </Col>
+        </Row>
 
-      <Card
-        loading={isDashboardLoading}
-        title="Danh sách quản lý chi nhánh"
-        extra={<Typography.Text type="secondary">{branchRows.length} chi nhánh · {dayjs(dashboard?.businessDate).format('DD/MM/YYYY')}</Typography.Text>}
-      >
-        <Table columns={branchColumns} dataSource={branchRows} rowKey="id" pagination={false} size="middle" scroll={{ x: 850 }} />
-      </Card>
-    </Space>
+        <Row gutter={[16, 16]}>
+          <Col xs={24} xl={16}>
+            <Card
+              loading={isDashboardLoading}
+              title="Biến động vốn công ty 7 ngày"
+              extra={<Typography.Text type="secondary">Quy đổi theo tỷ giá áp dụng từng ngày</Typography.Text>}
+            >
+              <div className="h-80">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={capitalTrend} margin={{ top: 16, right: 16, bottom: 0, left: 12 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <XAxis dataKey="label" />
+                    <YAxis
+                      width={94}
+                      domain={capitalDomain}
+                      allowDataOverflow
+                      tickFormatter={(value: number) => `${formatExchangeRate(value / 1_000_000_000, 4)} tỷ`}
+                    />
+                    <Tooltip formatter={(value: number) => [formatVnd(value), 'Tổng vốn']} />
+                    <Bar dataKey="valueVnd" name="Tổng vốn công ty" fill="#f5b301" radius={[5, 5, 0, 0]} maxBarSize={64} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </Card>
+          </Col>
+          <Col xs={24} xl={8}>
+            <Card loading={isDashboardLoading} title="Cơ cấu giao dịch hôm nay">
+              <div className="h-80">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={transactionMix} dataKey="value" nameKey="name" innerRadius={64} outerRadius={104} paddingAngle={3} label>
+                      {transactionMix.map((entry, index) => <Cell key={entry.name} fill={mixColors[index % mixColors.length]} />)}
+                    </Pie>
+                    <Tooltip />
+                    <Legend />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            </Card>
+          </Col>
+        </Row>
+
+        <Row gutter={[16, 16]}>
+          <Col xs={24} xl={8} className="flex">
+            <Card
+              loading={isSummaryLoading}
+              title="Tồn quỹ toàn hệ thống"
+              extra={<Tag>{systemFundA.length} ngoại tệ có tồn</Tag>}
+              className="w-full"
+            >
+              <Space direction="vertical" size={16} className="w-full">
+                <section className="w-full">
+                  <div className="mb-2 flex items-center justify-between gap-3">
+                    <Typography.Text strong>Quỹ gốc</Typography.Text>
+                    <Tag color="gold">VND · USD</Tag>
+                  </div>
+                  <Table
+                    columns={systemFundColumns}
+                    dataSource={baseFundBalances}
+                    rowKey="currency"
+                    pagination={false}
+                    size="small"
+                  />
+                </section>
+                <section className="w-full border-t border-slate-200 pt-4">
+                  <div className="mb-2 flex items-center justify-between gap-3">
+                    <Typography.Text strong>Quỹ A</Typography.Text>
+                    <Tag>{systemFundA.length} loại tiền</Tag>
+                  </div>
+                  <Table
+                    columns={systemFundColumns}
+                    dataSource={systemFundA}
+                    rowKey="currency"
+                    pagination={false}
+                    size="small"
+                    locale={{ emptyText: 'Chưa có ngoại tệ tồn Quỹ A' }}
+                  />
+                </section>
+              </Space>
+            </Card>
+          </Col>
+          <Col xs={24} xl={16} className="flex">
+            <Card
+              loading={isDashboardLoading}
+              title="Danh sách tỷ giá đang áp dụng"
+              extra={<Typography.Text type="secondary">Tối đa {MAX_VISIBLE_RATES} tỷ giá</Typography.Text>}
+              className="w-full"
+            >
+              <Space direction="vertical" size={12} className="w-full">
+                <div className="flex items-center justify-between gap-3">
+                  <Space>
+                    <Tag color="green">● ACTIVE</Tag>
+                    <Typography.Text type="secondary">Cập nhật {dashboard?.ratesUpdatedAt ? formatDateTime(dashboard.ratesUpdatedAt) : 'chưa có dữ liệu'}</Typography.Text>
+                  </Space>
+                  {hiddenRateCount > 0 && <Tag>+{hiddenRateCount} tỷ giá khác</Tag>}
+                </div>
+                <Table columns={rateColumns} dataSource={visibleRates} rowKey="key" pagination={false} size="small" scroll={{ x: 900 }} />
+              </Space>
+            </Card>
+          </Col>
+        </Row>
+
+        <Card
+          loading={isDashboardLoading}
+          title="Danh sách quản lý chi nhánh"
+          extra={<Typography.Text type="secondary">{branchRows.length} chi nhánh · {dayjs(dashboard?.businessDate).format('DD/MM/YYYY')}</Typography.Text>}
+        >
+          <Table columns={branchColumns} dataSource={branchRows} rowKey="id" pagination={false} size="middle" scroll={{ x: 850 }} />
+        </Card>
+      </Space>
+    </PageScaffold>
   );
 }
+import { PageScaffold } from '@/shared/components/PageScaffold';

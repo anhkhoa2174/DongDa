@@ -12,7 +12,7 @@ import {
   TeamOutlined,
   WalletOutlined,
 } from '@ant-design/icons';
-import { Alert, App, Button, Card, Col, Empty, Form, Input, Modal, Popconfirm, Row, Segmented, Select, Space, Steps, Tag, Typography } from 'antd';
+import { Alert, App, Button, Card, Col, Divider, Empty, Flex, Form, Input, Modal, Popconfirm, Row, Segmented, Select, Space, Steps, Tag, Typography, theme } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -64,6 +64,7 @@ function BranchShiftRow({ label, value }: { label: string; value: string }) {
 
 export function BranchMonitoringPage() {
   const { message } = App.useApp();
+  const { token } = theme.useToken();
   const navigate = useNavigate();
   const role = useAuthStore((state) => state.user?.role);
   const [branchForm] = Form.useForm<CreateBranchPayload>();
@@ -128,11 +129,88 @@ export function BranchMonitoringPage() {
     balance: item.amount,
   }));
 
+  const bannerContent = !isBranchesError && (isBranchesLoading || branches.length > 0) ? (
+    <div className="branch-monitor-banner">
+      <Flex wrap align="end" gap={token.margin} className="branch-monitor-toolbar">
+        <div className="branch-monitor-toolbar__field branch-monitor-toolbar__field--branch">
+          <Typography.Text>Chi nhánh theo dõi</Typography.Text>
+          <Flex wrap gap={token.marginXS}>
+            <Select
+              size="large"
+              value={branchId || undefined}
+              loading={isBranchesLoading}
+              placeholder="Chọn chi nhánh"
+              options={branchOptions}
+              onChange={setBranchId}
+              showSearch
+              optionFilterProp="label"
+              style={{ flex: '1 1 220px', minWidth: 0 }}
+            />
+            {role === 'director' && (
+              <Popconfirm
+                title="Vô hiệu hóa chi nhánh này?"
+                description="Chi nhánh sẽ bị ẩn khỏi hệ thống, dữ liệu cũ vẫn được giữ nguyên."
+                okText="Vô hiệu hóa"
+                okButtonProps={{ danger: true }}
+                cancelText="Hủy"
+                disabled={!selectedBranch}
+                onConfirm={deactivateSelectedBranch}
+              >
+                <Button size="large" danger icon={<DeleteOutlined />} disabled={!selectedBranch} loading={deactivateBranch.isPending}>Vô hiệu hóa</Button>
+              </Popconfirm>
+            )}
+          </Flex>
+        </div>
+        <div className="branch-monitor-toolbar__field">
+          <Typography.Text>Khoảng thời gian</Typography.Text>
+          <Segmented size="large" aria-label="Khoảng thời gian theo dõi" value={period} options={periodOptions} onChange={(value) => setPeriod(value as MonitoringPeriod)} />
+        </div>
+        <div className="branch-monitor-toolbar__date">
+          <CalendarOutlined />
+          <div>
+            <Typography.Text>Ngày tham chiếu</Typography.Text>
+            <strong>{dayjs(anchorDate).format('DD/MM/YYYY')}</strong>
+          </div>
+        </div>
+      </Flex>
+
+      <Divider style={{ margin: `${token.marginLG}px 0 0` }} />
+
+      <OperationalOverviewCard
+        embedded
+        loading={isFundsLoading || isActivityLoading}
+        eyebrow="Chi nhánh đang theo dõi"
+        title={selectedBranch?.name ?? 'Đang tải chi nhánh'}
+        icon={<BankOutlined />}
+        meta={(
+          <Space size={8} wrap>
+            <Typography.Text className="operational-code">{selectedBranch?.code ?? '—'}</Typography.Text>
+            <Typography.Text><TeamOutlined /> {selectedBranch?.employeeCount ?? 0} nhân viên</Typography.Text>
+          </Space>
+        )}
+        aside={(
+          <div className="branch-monitor-overview__total">
+            <Typography.Text>Tổng quỹ hiện tại</Typography.Text>
+            <strong>{formatVnd(funds?.currentFundValueVnd ?? 0)}</strong>
+            <span>Paid mua USD: {funds?.usdBuyRate ? formatExchangeRate(funds.usdBuyRate) : 'Chưa có tỷ giá'}</span>
+          </div>
+        )}
+        metrics={[
+          { icon: <WalletOutlined />, label: 'Tiền mặt VND', value: formatVnd(funds?.vndCash ?? 0), note: 'Tồn tại chi nhánh' },
+          { icon: <DollarOutlined />, label: 'Tiền mặt USD', value: formatUsd(funds?.usdCash ?? 0), note: 'Tồn tại chi nhánh' },
+          { icon: <BarChartOutlined />, label: 'Số giao dịch', value: String(activity?.transactionCount ?? 0), note: `${activity?.completedCount ?? 0} giao dịch hoàn tất` },
+          { icon: <BankOutlined />, label: 'Giá trị giao dịch', value: formatVnd(activity?.transactionValueVnd ?? 0), note: 'Theo kỳ đang chọn' },
+        ]}
+      />
+    </div>
+  ) : undefined;
+
   return (
     <PageScaffold
       title="Chi Nhánh"
       description="Giám đốc/KTTH theo dõi quỹ hiện tại và giao dịch theo ngày, tháng, năm của từng chi nhánh."
       moduleName="branch-management"
+      bannerContent={bannerContent}
       extra={(
         role === 'director' ? (
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateModalOpen(true)}>
@@ -150,74 +228,6 @@ export function BranchMonitoringPage() {
           {(isFundsError || isActivityError) && (
             <Alert type="error" showIcon message="Không thể tải đầy đủ dữ liệu chi nhánh" description="Vui lòng kiểm tra kết nối backend hoặc tải lại trang." />
           )}
-
-          <div className="branch-monitor-toolbar">
-            <div className="branch-monitor-toolbar__field branch-monitor-toolbar__field--branch">
-              <Typography.Text>Chi nhánh theo dõi</Typography.Text>
-              <Space.Compact className="w-full">
-                <Select
-                  value={branchId || undefined}
-                  loading={isBranchesLoading}
-                  placeholder="Chọn chi nhánh"
-                  options={branchOptions}
-                  onChange={setBranchId}
-                  showSearch
-                  optionFilterProp="label"
-                  className="w-full"
-                />
-                {role === 'director' && (
-                  <Popconfirm
-                    title="Vô hiệu hóa chi nhánh này?"
-                    description="Chi nhánh sẽ bị ẩn khỏi hệ thống, dữ liệu cũ vẫn được giữ nguyên."
-                    okText="Vô hiệu hóa"
-                    okButtonProps={{ danger: true }}
-                    cancelText="Hủy"
-                    disabled={!selectedBranch}
-                    onConfirm={deactivateSelectedBranch}
-                  >
-                    <Button danger icon={<DeleteOutlined />} disabled={!selectedBranch} loading={deactivateBranch.isPending} />
-                  </Popconfirm>
-                )}
-              </Space.Compact>
-            </div>
-            <div className="branch-monitor-toolbar__field">
-              <Typography.Text>Khoảng thời gian</Typography.Text>
-              <Segmented value={period} options={periodOptions} onChange={(value) => setPeriod(value as MonitoringPeriod)} />
-            </div>
-            <div className="branch-monitor-toolbar__date">
-              <CalendarOutlined />
-              <div>
-                <Typography.Text>Ngày tham chiếu</Typography.Text>
-                <strong>{dayjs(anchorDate).format('DD/MM/YYYY')}</strong>
-              </div>
-            </div>
-          </div>
-
-          <OperationalOverviewCard
-            loading={isFundsLoading || isActivityLoading}
-            eyebrow="Chi nhánh đang theo dõi"
-            title={selectedBranch?.name ?? 'Đang tải chi nhánh'}
-            icon={<BankOutlined />}
-            meta={(
-              <Space size={8} wrap>
-                <Typography.Text className="operational-code">{selectedBranch?.code ?? '—'}</Typography.Text>
-                <Typography.Text><TeamOutlined /> {selectedBranch?.employeeCount ?? 0} nhân viên</Typography.Text>
-              </Space>
-            )}
-            aside={(
-              <div className="branch-monitor-overview__total">
-                <Typography.Text>Tổng quỹ hiện tại</Typography.Text>
-                <strong>{formatVnd(funds?.currentFundValueVnd ?? 0)}</strong>
-                <span>Paid mua USD: {funds?.usdBuyRate ? formatExchangeRate(funds.usdBuyRate) : 'Chưa có tỷ giá'}</span>
-              </div>
-            )}
-            metrics={[
-              { icon: <WalletOutlined />, label: 'Tiền mặt VND', value: formatVnd(funds?.vndCash ?? 0), note: 'Tồn tại chi nhánh' },
-              { icon: <DollarOutlined />, label: 'Tiền mặt USD', value: formatUsd(funds?.usdCash ?? 0), note: 'Tồn tại chi nhánh' },
-              { icon: <BarChartOutlined />, label: 'Số giao dịch', value: String(activity?.transactionCount ?? 0), note: `${activity?.completedCount ?? 0} giao dịch hoàn tất` },
-              { icon: <BankOutlined />, label: 'Giá trị giao dịch', value: formatVnd(activity?.transactionValueVnd ?? 0), note: 'Theo kỳ đang chọn' },
-            ]}
-          />
 
           <Row gutter={[16, 16]} align="stretch">
             <Col xs={24} xl={16} className="flex">

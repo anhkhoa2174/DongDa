@@ -1,3 +1,4 @@
+import { BannerSurface } from '@/shared/components/BannerSurface';
 import {
   AuditOutlined,
   BankOutlined,
@@ -36,11 +37,7 @@ function FundActionBar({
   children: ReactNode;
 }) {
   return (
-    <div className="fund-actions">
-      <div>
-        <Typography.Text strong>Thao tác quỹ</Typography.Text>
-        <Typography.Text type="secondary">{description}</Typography.Text>
-      </div>
+    <div className="fund-actions" role="group" aria-label={description}>
       <Space wrap size={8}>{children}</Space>
     </div>
   );
@@ -207,40 +204,43 @@ function BranchFundMainPage() {
           Đồng bộ số dư
         </Button>
       )}
+      bannerContent={(
+        <>
+          <OperationalOverviewCard embedded
+            loading={isLoading}
+            eyebrow="Quỹ tiền mặt chi nhánh"
+            title={branch?.name ?? user?.branchName ?? 'Chi nhánh đang làm việc'}
+            icon={<WalletOutlined />}
+            meta={<Typography.Text className="operational-code">{branch?.code ?? branchId}</Typography.Text>}
+            aside={(
+              <Tag className="branch-fund-overview__status" color={shift ? 'green' : 'gold'} icon={<SafetyCertificateOutlined />}>
+                {shift ? `CA ${shift.shiftCode} ĐANG MỞ` : 'KHÔNG CÓ CA MỞ'}
+              </Tag>
+            )}
+            metrics={[
+              {
+                label: 'Quỹ gốc',
+                value: formatVnd(vndCash),
+                note: `${formatUsd(usdCash)} · VND và USD tiền mặt`,
+              },
+              {
+                label: 'Quỹ A',
+                value: `${fundABalances.length} loại ngoại tệ`,
+                note: 'Ngoại tệ khác USD theo tồn ledger',
+              },
+            ]}
+          />
+          <FundActionBar description="Ghi nhận biến động và đối chiếu tiền mặt tại chi nhánh">
+            <Button className="fund-action--primary" icon={<InboxOutlined />} onClick={() => navigate('/fund-transfer')}>Tiếp Quỹ</Button>
+            <Button className="fund-action--secondary" icon={<CalculatorOutlined />} onClick={() => navigate('/shift-management/active-shift')}>Kiểm Quỹ</Button>
+            <Button icon={<PlusCircleOutlined />} onClick={() => navigate('/fund-management/branch-funds/receipts')}>Tạo Phiếu Thu</Button>
+            <Button icon={<MinusCircleOutlined />} onClick={() => navigate('/fund-management/branch-funds/expenses')}>Tạo Phiếu Chi</Button>
+          </FundActionBar>
+        </>
+      )}
     >
       <Space direction="vertical" size={16} className="w-full">
         {isError && <Alert type="error" showIcon message="Không thể tải số dư Quỹ Chi Nhánh" />}
-        <OperationalOverviewCard
-          loading={isLoading}
-          eyebrow="Quỹ tiền mặt chi nhánh"
-          title={branch?.name ?? user?.branchName ?? 'Chi nhánh đang làm việc'}
-          icon={<WalletOutlined />}
-          meta={<Typography.Text className="operational-code">{branch?.code ?? branchId}</Typography.Text>}
-          aside={(
-            <Tag className="branch-fund-overview__status" color={shift ? 'green' : 'gold'} icon={<SafetyCertificateOutlined />}>
-              {shift ? `CA ${shift.shiftCode} ĐANG MỞ` : 'KHÔNG CÓ CA MỞ'}
-            </Tag>
-          )}
-          metrics={[
-            {
-              label: 'Quỹ gốc',
-              value: formatVnd(vndCash),
-              note: `${formatUsd(usdCash)} · VND và USD tiền mặt`,
-            },
-            {
-              label: 'Quỹ A',
-              value: `${fundABalances.length} loại ngoại tệ`,
-              note: 'Ngoại tệ khác USD theo tồn ledger',
-            },
-          ]}
-        />
-
-        <FundActionBar description="Ghi nhận biến động và đối chiếu tiền mặt tại chi nhánh">
-          <Button className="fund-action--primary" icon={<InboxOutlined />} onClick={() => navigate('/fund-transfer')}>Tiếp Quỹ</Button>
-          <Button className="fund-action--secondary" icon={<CalculatorOutlined />} onClick={() => navigate('/shift-management/active-shift')}>Kiểm Quỹ</Button>
-          <Button icon={<PlusCircleOutlined />} onClick={() => navigate('/fund-management/branch-funds/receipts')}>Tạo Phiếu Thu</Button>
-          <Button icon={<MinusCircleOutlined />} onClick={() => navigate('/fund-management/branch-funds/expenses')}>Tạo Phiếu Chi</Button>
-        </FundActionBar>
 
         <Card
           className="branch-fund-table-card"
@@ -281,6 +281,96 @@ export function CentralFundPage() {
       extra={(
         <Button icon={<ReloadOutlined />} loading={isFetching} onClick={() => void refetch()}>Đồng bộ số dư</Button>
       )}
+      bannerContent={(
+        <>
+          <FundActionBar description="Điều chuyển vốn, kiểm quỹ và ghi nhận thu chi tại Hội sở">
+            {canTransfer && (
+              <Button className="fund-action--primary" icon={<InboxOutlined />} onClick={() => navigate('/fund-transfer')}>Tiếp Quỹ</Button>
+            )}
+            <Button className="fund-action--secondary" icon={<CalculatorOutlined />} onClick={() => navigate('/shift-management/active-shift')}>Kiểm Quỹ Tổng</Button>
+            {canCreateCashMovement && (
+              <>
+                <Button className="fund-action--conversion" icon={<SwapOutlined />} onClick={() => navigate('/fund-management/central-fund/convert-fund-a')}>Mua/Bán ngoại tệ</Button>
+                <Button icon={<PlusCircleOutlined />} onClick={() => navigate('/fund-management/central-fund/receipts')}>Tạo Phiếu Thu</Button>
+                <Button icon={<MinusCircleOutlined />} onClick={() => navigate('/fund-management/central-fund/expenses')}>Tạo Phiếu Chi</Button>
+              </>
+            )}
+          </FundActionBar>
+          <BannerSurface embedded loading={isLoading} className="central-fund-overview" flush>
+            <div className="central-fund-overview__header">
+              <div className="min-w-0">
+                <Typography.Text className="central-fund-overview__eyebrow">Tổng vốn kiểm soát</Typography.Text>
+                <Typography.Title level={2} className="central-fund-overview__amount">{formatVnd(summary?.totalCompanyFundVnd ?? 0)}</Typography.Title>
+                <Typography.Text className="central-fund-overview__amount-usd">
+                  {totalCompanyFundUsd === null ? 'Chưa có tỷ giá quy đổi USD' : formatUsd(totalCompanyFundUsd)}
+                </Typography.Text>
+                <Typography.Text className="central-fund-overview__caption">
+                  Tiền mặt, ngân hàng và công nợ phải thu trên toàn hệ thống.
+                </Typography.Text>
+              </div>
+              <div className="central-fund-overview__meta">
+                <div>
+                  <span>Paid mua</span>
+                  <strong>{formatExchangeRate(summary?.paidBuyRate ?? 0)}</strong>
+                </div>
+                <div>
+                  <span>Đối chiếu gần nhất</span>
+                  <strong>{summary?.lastReconciledAt ? formatDateTime(summary.lastReconciledAt) : 'Chưa đối chiếu'}</strong>
+                </div>
+                <div>
+                  <span>Biến động từ đầu tuần</span>
+                  <strong className={weeklyChange > 0 ? 'is-positive' : weeklyChange < 0 ? 'is-negative' : ''}>
+                    {weeklyChangeLabel} {formatVnd(Math.abs(weeklyChange))}
+                    {summary?.weeklyCapitalChangePercent === null || summary?.weeklyCapitalChangePercent === undefined
+                      ? ''
+                      : ` (${Math.abs(summary.weeklyCapitalChangePercent).toFixed(2)}%)`}
+                  </strong>
+                </div>
+              </div>
+            </div>
+
+            <div className="central-fund-kpis">
+              {[
+                {
+                  label: 'Tiền mặt Hội sở',
+                  usd: formatUsd(summary?.usdCash ?? 0),
+                  vnd: formatVnd(summary?.vndCash ?? 0),
+                  icon: <MoneyCollectOutlined />,
+                },
+                {
+                  label: 'Ngân hàng',
+                  usd: <Button type="link" onClick={() => navigate('/bank-management/accounts')}>Xem tài khoản</Button>,
+                  vnd: null,
+                  icon: <BankOutlined />,
+                },
+                {
+                  label: 'Công nợ phải thu',
+                  usd: formatUsd(summary?.debtUsd ?? 0),
+                  vnd: formatVnd(summary?.debtVnd ?? 0),
+                  icon: <AuditOutlined />,
+                },
+                {
+                  label: 'Quỹ tại chi nhánh',
+                  usd: formatUsd(summary?.branchFundUsd ?? 0),
+                  vnd: formatVnd(summary?.branchFundVnd ?? 0),
+                  icon: <InboxOutlined />,
+                },
+              ].map((item) => (
+                <div className="central-fund-kpi" key={item.label}>
+                  <span className="central-fund-kpi__icon">{item.icon}</span>
+                  <div className="min-w-0">
+                    <div className="central-fund-kpi__label">{item.label}</div>
+                    <div className="central-fund-kpi__values">
+                      <strong>{item.usd}</strong>
+                      {item.vnd && <strong>{item.vnd}</strong>}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </BannerSurface>
+        </>
+      )}
     >
       <Space direction="vertical" size={20} className="w-full">
         {isError && (
@@ -299,92 +389,6 @@ export function CentralFundPage() {
             description="Giá trị quy đổi của các loại tiền này đang được tính bằng 0."
           />
         ) : null}
-        <FundActionBar description="Điều chuyển vốn, kiểm quỹ và ghi nhận thu chi tại Hội sở">
-          {canTransfer && (
-            <Button className="fund-action--primary" icon={<InboxOutlined />} onClick={() => navigate('/fund-transfer')}>Tiếp Quỹ</Button>
-          )}
-          <Button className="fund-action--secondary" icon={<CalculatorOutlined />} onClick={() => navigate('/shift-management/active-shift')}>Kiểm Quỹ Tổng</Button>
-          {canCreateCashMovement && (
-            <>
-              <Button className="fund-action--conversion" icon={<SwapOutlined />} onClick={() => navigate('/fund-management/central-fund/convert-fund-a')}>Mua/Bán ngoại tệ</Button>
-              <Button icon={<PlusCircleOutlined />} onClick={() => navigate('/fund-management/central-fund/receipts')}>Tạo Phiếu Thu</Button>
-              <Button icon={<MinusCircleOutlined />} onClick={() => navigate('/fund-management/central-fund/expenses')}>Tạo Phiếu Chi</Button>
-            </>
-          )}
-        </FundActionBar>
-        <Card loading={isLoading} className="central-fund-overview overflow-hidden" classNames={{ body: 'p-0!' }}>
-          <div className="central-fund-overview__header">
-            <div className="min-w-0">
-              <Typography.Text className="central-fund-overview__eyebrow">Tổng vốn kiểm soát</Typography.Text>
-              <Typography.Title level={2} className="central-fund-overview__amount">{formatVnd(summary?.totalCompanyFundVnd ?? 0)}</Typography.Title>
-              <Typography.Text className="central-fund-overview__amount-usd">
-                {totalCompanyFundUsd === null ? 'Chưa có tỷ giá quy đổi USD' : formatUsd(totalCompanyFundUsd)}
-              </Typography.Text>
-              <Typography.Text className="central-fund-overview__caption">
-                Tiền mặt, ngân hàng và công nợ phải thu trên toàn hệ thống.
-              </Typography.Text>
-            </div>
-            <div className="central-fund-overview__meta">
-              <div>
-                <span>Paid mua</span>
-                <strong>{formatExchangeRate(summary?.paidBuyRate ?? 0)}</strong>
-              </div>
-              <div>
-                <span>Đối chiếu gần nhất</span>
-                <strong>{summary?.lastReconciledAt ? formatDateTime(summary.lastReconciledAt) : 'Chưa đối chiếu'}</strong>
-              </div>
-              <div>
-                <span>Biến động từ đầu tuần</span>
-                <strong className={weeklyChange > 0 ? 'is-positive' : weeklyChange < 0 ? 'is-negative' : ''}>
-                  {weeklyChangeLabel} {formatVnd(Math.abs(weeklyChange))}
-                  {summary?.weeklyCapitalChangePercent === null || summary?.weeklyCapitalChangePercent === undefined
-                    ? ''
-                    : ` (${Math.abs(summary.weeklyCapitalChangePercent).toFixed(2)}%)`}
-                </strong>
-              </div>
-            </div>
-          </div>
-
-          <div className="central-fund-kpis">
-            {[
-              {
-                label: 'Tiền mặt Hội sở',
-                usd: formatUsd(summary?.usdCash ?? 0),
-                vnd: formatVnd(summary?.vndCash ?? 0),
-                icon: <MoneyCollectOutlined />,
-              },
-              {
-                label: 'Ngân hàng',
-                usd: <Button type="link" onClick={() => navigate('/bank-management/accounts')}>Xem tài khoản</Button>,
-                vnd: null,
-                icon: <BankOutlined />,
-              },
-              {
-                label: 'Công nợ phải thu',
-                usd: formatUsd(summary?.debtUsd ?? 0),
-                vnd: formatVnd(summary?.debtVnd ?? 0),
-                icon: <AuditOutlined />,
-              },
-              {
-                label: 'Quỹ tại chi nhánh',
-                usd: formatUsd(summary?.branchFundUsd ?? 0),
-                vnd: formatVnd(summary?.branchFundVnd ?? 0),
-                icon: <InboxOutlined />,
-              },
-            ].map((item) => (
-              <div className="central-fund-kpi" key={item.label}>
-                <span className="central-fund-kpi__icon">{item.icon}</span>
-                <div className="min-w-0">
-                  <div className="central-fund-kpi__label">{item.label}</div>
-                  <div className="central-fund-kpi__values">
-                    <strong>{item.usd}</strong>
-                    {item.vnd && <strong>{item.vnd}</strong>}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
 
         <Row gutter={[20, 20]} align="stretch">
           <Col xs={24} xl={12} className="flex">

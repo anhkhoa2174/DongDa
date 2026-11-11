@@ -1,6 +1,23 @@
 import { ConfigProvider, theme } from 'antd';
 import viVN from 'antd/locale/vi_VN';
 import type { PropsWithChildren } from 'react';
+import type { CSSProperties } from 'react';
+
+function SurfaceTokens({ children }: PropsWithChildren) {
+  const { token } = theme.useToken();
+  const variables = {
+    '--surface-page': token.colorBgLayout,
+    '--surface-container': token.colorBgContainer,
+    '--surface-subtle': token.colorFillAlter,
+    '--surface-border': token.colorBorderSecondary,
+    '--surface-radius': `${token.borderRadiusLG}px`,
+    '--surface-shadow': token.boxShadowTertiary,
+    '--surface-padding': `${token.paddingLG}px`,
+    '--surface-gap': `${token.marginLG}px`,
+    '--brand-accent': token.colorPrimary,
+  } as CSSProperties;
+  return <div className="design-system" style={variables}>{children}</div>;
+}
 
 export function ThemeProvider({ children }: PropsWithChildren) {
   return (
@@ -12,11 +29,22 @@ export function ThemeProvider({ children }: PropsWithChildren) {
           colorPrimary: '#f5b301',
           colorInfo: '#111827',
           colorText: '#111827',
-          colorBgLayout: '#ffffff',
-          colorBorder: '#e5e7eb',
-          colorFillSecondary: '#faf7ed',
+          colorBgLayout: '#f5f6f8',
+          colorBgContainer: '#ffffff',
+          colorBorder: '#dfe2e7',
+          colorBorderSecondary: '#e7e9ed',
+          colorFillSecondary: '#f1f3f5',
+          colorFillAlter: '#f8f9fb',
           borderRadius: 8,
-          boxShadowTertiary: '0 10px 30px rgba(17, 24, 39, 0.08)',
+          borderRadiusLG: 8,
+          paddingLG: 20,
+          marginLG: 20,
+          fontSizeHeading1: 24,
+          fontSizeHeading2: 22,
+          fontSizeHeading3: 20,
+          fontSizeHeading4: 18,
+          fontSizeHeading5: 16,
+          boxShadowTertiary: '0 2px 8px rgba(0, 0, 0, 0.045)',
           fontFamily:
             'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
         },
@@ -28,11 +56,11 @@ export function ThemeProvider({ children }: PropsWithChildren) {
             controlHeightLG: 44,
           },
           Card: {
-            borderRadiusLG: 10,
+            borderRadiusLG: 8,
             headerBg: '#ffffff',
             colorBorderSecondary: '#e5e7eb',
             bodyPadding: 20,
-            headerHeight: 50,
+            headerHeight: 48,
           },
           Form: {
             labelColor: '#374151',
@@ -47,7 +75,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
             borderRadius: 8,
           },
           Layout: {
-            bodyBg: '#ffffff',
+            bodyBg: '#f5f6f8',
             headerBg: '#ffffff',
             siderBg: '#0b0b0b',
           },
@@ -74,7 +102,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
         },
       }}
     >
-      {children}
+      <SurfaceTokens>{children}</SurfaceTokens>
     </ConfigProvider>
   );
 }

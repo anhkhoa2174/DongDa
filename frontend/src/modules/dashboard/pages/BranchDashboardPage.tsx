@@ -36,7 +36,7 @@ function sparkline(values: number[]) {
   return [...Array(Math.max(0, 7 - bars.length)).fill(8), ...bars];
 }
 
-export function BranchDashboardPage() {
+export function BranchDashboardPage({ pageTitle, pageDescription }: { pageTitle: string; pageDescription: string }) {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
   const branchId = user?.branchId;
@@ -105,16 +105,12 @@ export function BranchDashboardPage() {
   ];
 
   if (!branchId) {
-    return <Alert type="error" showIcon message="Tài khoản chưa được gắn với chi nhánh làm việc." />;
+    return <PageScaffold title={pageTitle} description={pageDescription} moduleName="dashboard"><Alert type="error" showIcon message="Tài khoản chưa được gắn với chi nhánh làm việc." /></PageScaffold>;
   }
 
   return (
-    <Space direction="vertical" size={16} className="w-full">
-      {(isFundsError || isActivityError) && (
-        <Alert type="error" showIcon message="Không thể tải dữ liệu Dashboard chi nhánh" description="Vui lòng kiểm tra kết nối backend hoặc tải lại trang." />
-      )}
-
-      <BalanceOverviewCard
+    <PageScaffold title={pageTitle} description={pageDescription} moduleName="dashboard" bannerContent={(
+      <BalanceOverviewCard embedded
         loading={isFundsLoading}
         eyebrow={`Chi nhánh ${user?.branchName ?? branchId}`}
         amount={formatExchangeRate(funds?.currentFundValueVnd ?? 0, 0)}
@@ -158,78 +154,85 @@ export function BranchDashboardPage() {
           },
         ]}
       />
+    )}>
+      <Space direction="vertical" size={16} className="w-full">
+        {(isFundsError || isActivityError) && (
+          <Alert type="error" showIcon message="Không thể tải dữ liệu Dashboard chi nhánh" description="Vui lòng kiểm tra kết nối backend hoặc tải lại trang." />
+        )}
 
-      <KpiGrid items={kpis} loading={isActivityLoading} />
+        <KpiGrid items={kpis} loading={isActivityLoading} />
 
-      <Row gutter={[16, 16]} align="stretch">
-        <Col xs={24} xl={16} className="flex">
-          <Card loading={isFundsLoading} title="Quỹ riêng chi nhánh" extra={<Typography.Text type="secondary">Dữ liệu ledger hiện tại</Typography.Text>} className="w-full">
-            <Row gutter={[16, 16]}>
-              <Col xs={24} md={8}>
-                <RateCard label="VND tiền mặt" value={formatVnd(funds?.vndCash ?? 0)} tone="green" />
-              </Col>
-              <Col xs={24} md={8}>
-                <RateCard label="USD tiền mặt" value={formatUsd(funds?.usdCash ?? 0)} adjustment={funds?.usdBuyRate ? formatExchangeRate(funds.usdBuyRate) : 'Chưa có tỷ giá'} tone="green" />
-              </Col>
-              <Col xs={24} md={8}>
-                <RateCard label="Quỹ A" value={`${funds?.fundA.length ?? 0} ngoại tệ`} change={formatVnd(funds?.fundAValueVnd ?? 0)} />
-              </Col>
-            </Row>
-          </Card>
-        </Col>
-        <Col xs={24} xl={8} className="flex">
-          <Card
-            title="Ca làm việc"
-            className="w-full"
-            extra={hasOpenShift ? (
-              <Button danger icon={<PoweroffOutlined />} onClick={() => navigate('/shift-management/active-shift')}>Đóng ca</Button>
-            ) : (
-              <Button type="primary" icon={<PlayCircleOutlined />} onClick={() => navigate('/shift-management/active-shift')}>Mở ca</Button>
-            )}
-          >
-            {hasOpenShift ? (
-              <>
-                <Tag color="green">Đang mở</Tag>
-                <Descriptions column={1} size="small" className="mt-4">
-                  <Descriptions.Item label="Nhân viên">{currentShift?.openedBy}</Descriptions.Item>
-                  <Descriptions.Item label="Mã ca">{currentShift?.code}</Descriptions.Item>
-                  <Descriptions.Item label="Mở ca">{formatDateTime(currentShift?.openedAt)}</Descriptions.Item>
-                </Descriptions>
-              </>
-            ) : (
-              <Alert type="warning" showIcon message="Không có ca mở" description="Mở ca để thực hiện giao dịch WU, MG, ngoại tệ và chuyển tiền." />
-            )}
-          </Card>
-        </Col>
-      </Row>
-
-      <Row gutter={[16, 16]} align="stretch">
-        <Col xs={24} xl={16} className="flex">
-          <Card title="Danh sách Quỹ A" extra={<Tag>{funds?.fundA.length ?? 0} ngoại tệ</Tag>} loading={isFundsLoading} className="w-full">
-            <FundBalanceTable items={fundABalanceRows} emptyText="Chưa có tồn Quỹ A" />
-          </Card>
-        </Col>
-        <Col xs={24} xl={8} className="flex">
-          <Card title="Cảnh báo vận hành" extra={<Tag color={alerts.length > 0 ? 'gold' : 'green'}>{alerts.length}</Tag>} className="w-full">
-            {alerts.length === 0 ? (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không có cảnh báo" />
-            ) : (
-              <Space direction="vertical" size={10} className="w-full">
-                {alerts.map((alert, index) => <Alert key={`${alert.message}-${index}`} type={alert.type} showIcon message={alert.message} />)}
-              </Space>
-            )}
-          </Card>
-        </Col>
-      </Row>
-
-      <Card loading={isActivityLoading} title="Cơ cấu giao dịch hôm nay" extra={<Typography.Text type="secondary">Tự cập nhật mỗi 15 giây</Typography.Text>}>
-        <Row gutter={[16, 16]}>
-          <Col xs={12} md={6}><RateCard label="Western Union" value={String(sourceCount('WU'))} change="giao dịch" tone="green" /></Col>
-          <Col xs={12} md={6}><RateCard label="MoneyGram" value={String(sourceCount('MG'))} change="giao dịch" /></Col>
-          <Col xs={12} md={6}><RateCard label="Ngoại tệ" value={String(sourceCount('FX'))} change="giao dịch" /></Col>
-          <Col xs={12} md={6}><RateCard label="Chuyển tiền" value={String(sourceCount('DOMESTIC'))} change="giao dịch" /></Col>
+        <Row gutter={[16, 16]} align="stretch">
+          <Col xs={24} xl={16} className="flex">
+            <Card loading={isFundsLoading} title="Quỹ riêng chi nhánh" extra={<Typography.Text type="secondary">Dữ liệu ledger hiện tại</Typography.Text>} className="w-full">
+              <Row gutter={[16, 16]}>
+                <Col xs={24} md={8}>
+                  <RateCard label="VND tiền mặt" value={formatVnd(funds?.vndCash ?? 0)} tone="green" />
+                </Col>
+                <Col xs={24} md={8}>
+                  <RateCard label="USD tiền mặt" value={formatUsd(funds?.usdCash ?? 0)} adjustment={funds?.usdBuyRate ? formatExchangeRate(funds.usdBuyRate) : 'Chưa có tỷ giá'} tone="green" />
+                </Col>
+                <Col xs={24} md={8}>
+                  <RateCard label="Quỹ A" value={`${funds?.fundA.length ?? 0} ngoại tệ`} change={formatVnd(funds?.fundAValueVnd ?? 0)} />
+                </Col>
+              </Row>
+            </Card>
+          </Col>
+          <Col xs={24} xl={8} className="flex">
+            <Card
+              title="Ca làm việc"
+              className="w-full"
+              extra={hasOpenShift ? (
+                <Button danger icon={<PoweroffOutlined />} onClick={() => navigate('/shift-management/active-shift')}>Đóng ca</Button>
+              ) : (
+                <Button type="primary" icon={<PlayCircleOutlined />} onClick={() => navigate('/shift-management/active-shift')}>Mở ca</Button>
+              )}
+            >
+              {hasOpenShift ? (
+                <>
+                  <Tag color="green">Đang mở</Tag>
+                  <Descriptions column={1} size="small" className="mt-4">
+                    <Descriptions.Item label="Nhân viên">{currentShift?.openedBy}</Descriptions.Item>
+                    <Descriptions.Item label="Mã ca">{currentShift?.code}</Descriptions.Item>
+                    <Descriptions.Item label="Mở ca">{formatDateTime(currentShift?.openedAt)}</Descriptions.Item>
+                  </Descriptions>
+                </>
+              ) : (
+                <Alert type="warning" showIcon message="Không có ca mở" description="Mở ca để thực hiện giao dịch WU, MG, ngoại tệ và chuyển tiền." />
+              )}
+            </Card>
+          </Col>
         </Row>
-      </Card>
-    </Space>
+
+        <Row gutter={[16, 16]} align="stretch">
+          <Col xs={24} xl={16} className="flex">
+            <Card title="Danh sách Quỹ A" extra={<Tag>{funds?.fundA.length ?? 0} ngoại tệ</Tag>} loading={isFundsLoading} className="w-full">
+              <FundBalanceTable items={fundABalanceRows} emptyText="Chưa có tồn Quỹ A" />
+            </Card>
+          </Col>
+          <Col xs={24} xl={8} className="flex">
+            <Card title="Cảnh báo vận hành" extra={<Tag color={alerts.length > 0 ? 'gold' : 'green'}>{alerts.length}</Tag>} className="w-full">
+              {alerts.length === 0 ? (
+                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Không có cảnh báo" />
+              ) : (
+                <Space direction="vertical" size={10} className="w-full">
+                  {alerts.map((alert, index) => <Alert key={`${alert.message}-${index}`} type={alert.type} showIcon message={alert.message} />)}
+                </Space>
+              )}
+            </Card>
+          </Col>
+        </Row>
+
+        <Card loading={isActivityLoading} title="Cơ cấu giao dịch hôm nay" extra={<Typography.Text type="secondary">Tự cập nhật mỗi 15 giây</Typography.Text>}>
+          <Row gutter={[16, 16]}>
+            <Col xs={12} md={6}><RateCard label="Western Union" value={String(sourceCount('WU'))} change="giao dịch" tone="green" /></Col>
+            <Col xs={12} md={6}><RateCard label="MoneyGram" value={String(sourceCount('MG'))} change="giao dịch" /></Col>
+            <Col xs={12} md={6}><RateCard label="Ngoại tệ" value={String(sourceCount('FX'))} change="giao dịch" /></Col>
+            <Col xs={12} md={6}><RateCard label="Chuyển tiền" value={String(sourceCount('DOMESTIC'))} change="giao dịch" /></Col>
+          </Row>
+        </Card>
+      </Space>
+    </PageScaffold>
   );
 }
+import { PageScaffold } from '@/shared/components/PageScaffold';

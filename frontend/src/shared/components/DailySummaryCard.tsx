@@ -1,6 +1,7 @@
 import { ArrowRightOutlined, CalendarOutlined } from '@ant-design/icons';
-import { Card, Flex, Typography, theme } from 'antd';
+import { Flex, Typography, theme } from 'antd';
 import type { ReactNode } from 'react';
+import { SectionContainer } from './SectionContainer';
 
 interface DailySummaryCardProps {
   date: string;
@@ -14,7 +15,7 @@ interface DailySummaryCardProps {
 export function DailySummaryCard({ date, count, countLabel = 'khoản', metrics, status, onClick }: DailySummaryCardProps) {
   const { token } = theme.useToken();
   return (
-    <Card
+    <SectionContainer
       hoverable
       role="button"
       tabIndex={0}
@@ -25,12 +26,6 @@ export function DailySummaryCard({ date, count, countLabel = 'khoản', metrics,
           event.preventDefault();
           onClick();
         }
-      }}
-      style={{
-        background: token.colorBgContainer,
-        borderColor: token.colorBorderSecondary,
-        borderRadius: token.borderRadiusLG,
-        boxShadow: token.boxShadowTertiary,
       }}
       styles={{ body: { padding: token.padding } }}
     >
@@ -48,6 +43,6 @@ export function DailySummaryCard({ date, count, countLabel = 'khoản', metrics,
         {status && <Flex wrap gap={token.marginXXS} style={{ flex: '1 1 200px' }}>{status}</Flex>}
         <ArrowRightOutlined aria-hidden style={{ color: token.colorTextSecondary }} />
       </Flex>
-    </Card>
+    </SectionContainer>
   );
 }

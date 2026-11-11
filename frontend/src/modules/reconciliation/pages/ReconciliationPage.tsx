@@ -1,9 +1,10 @@
 // F9.1 Đối chiếu quỹ + F9.7 Tổng hợp — tồn hệ thống (ledger) vs kiểm quỹ thực tế gần nhất.
 import { useMemo, useState } from 'react';
-import { Button, Card, Col, Modal, Row, Select, Space, Statistic, Table, Tag, Typography } from 'antd';
+import { Button, Card, Modal, Select, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { EyeOutlined, ReloadOutlined } from '@ant-design/icons';
 import { PageScaffold } from '@/shared/components/PageScaffold';
+import { OperationalOverviewCard } from '@/shared/components/OperationalOverviewCard';
 import { formatDateTime, formatNumber } from '@/shared/utils/formatters';
 import { useFundReconciliation } from '../hooks/useReconciliation';
 import type { FundReconLineDto, FundReconSheetDto } from '../api/reconciliation.api';
@@ -122,14 +123,13 @@ export function ReconciliationPage() {
       title="Đối chiếu quỹ (F9.1)"
       description="Theo dõi toàn bộ phiếu kiểm quỹ đầu ca và cuối ca đã ghi sổ của các chi nhánh."
       moduleName="reconciliation"
+      bannerContent={<OperationalOverviewCard embedded showHeader={false} eyebrow="Tổng quan kiểm quỹ" title="Phiếu kiểm quỹ toàn hệ thống" icon={<EyeOutlined />} metrics={[
+        { label: 'Tổng phiếu', value: String(summary.total) },
+        { label: 'Khớp toàn bộ', value: String(summary.match) },
+        { label: 'Có chênh lệch', value: String(summary.variance) },
+        { label: 'Loại tiền đã kiểm', value: String(summary.checkedCurrencies) },
+      ]} />}
     >
-      <Row gutter={16} className="mb-4">
-        <Col xs={12} md={6}><Card size="small"><Statistic title="Tổng phiếu" value={summary.total} /></Card></Col>
-        <Col xs={12} md={6}><Card size="small"><Statistic title="Khớp toàn bộ" value={summary.match} valueStyle={{ color: '#3f8600' }} /></Card></Col>
-        <Col xs={12} md={6}><Card size="small"><Statistic title="Có chênh lệch" value={summary.variance} valueStyle={{ color: '#cf1322' }} /></Card></Col>
-        <Col xs={12} md={6}><Card size="small"><Statistic title="Loại tiền đã kiểm" value={summary.checkedCurrencies} /></Card></Col>
-      </Row>
-
       <Card
         size="small"
         title="Chi tiết đối chiếu quỹ"

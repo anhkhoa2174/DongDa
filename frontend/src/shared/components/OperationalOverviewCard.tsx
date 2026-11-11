@@ -1,5 +1,6 @@
-import { Card, Typography } from 'antd';
+import { Flex, Skeleton, Typography, theme } from 'antd';
 import type { ReactNode } from 'react';
+import { BannerSurface } from './BannerSurface';
 
 export type OperationalOverviewMetric = {
   label: string;
@@ -18,6 +19,8 @@ type OperationalOverviewCardProps = {
   iconTone?: 'brand' | 'success';
   loading?: boolean;
   className?: string;
+  embedded?: boolean;
+  showHeader?: boolean;
 };
 
 export function OperationalOverviewCard({
@@ -27,41 +30,41 @@ export function OperationalOverviewCard({
   meta,
   aside,
   metrics,
-  iconTone = 'brand',
   loading = false,
   className = '',
+  embedded = false,
+  showHeader = true,
 }: OperationalOverviewCardProps) {
-  return (
-    <Card
-      loading={loading}
-      bordered={false}
-      className={`operational-overview ${className}`.trim()}
-      classNames={{ body: 'p-0!' }}
-    >
-      <div className="operational-overview__header">
-        <div className="operational-overview__identity">
-          <span className={`operational-overview__icon is-${iconTone}`}>{icon}</span>
-          <div className="min-w-0">
-            <Typography.Text className="operational-overview__eyebrow">{eyebrow}</Typography.Text>
-            <Typography.Title level={2} className="operational-overview__title">{title}</Typography.Title>
-            {meta && <div className="operational-overview__meta">{meta}</div>}
-          </div>
-        </div>
-        {aside && <div className="operational-overview__aside">{aside}</div>}
-      </div>
+  const { token } = theme.useToken();
+  const content = (
+    <>
+      {showHeader && <Flex wrap align="center" justify="space-between" gap={token.marginSM} style={{ padding: embedded ? `0 0 ${token.paddingSM}px` : token.paddingLG }}>
+        <Flex align="center" gap={token.marginSM} style={{ flex: '1 1 280px', minWidth: 0 }}>
+          <span className="banner-icon">{icon}</span>
+          <Flex vertical gap={token.marginXXS} style={{ minWidth: 0 }}>
+            {!embedded && <Typography.Text type="secondary" style={{ fontSize: token.fontSizeSM }}>{eyebrow}</Typography.Text>}
+            <Typography.Title level={2} style={{ margin: 0, fontSize: token.fontSizeHeading3, overflowWrap: 'anywhere' }}>{title}</Typography.Title>
+            {meta && <Flex vertical className="banner-meta">{meta}</Flex>}
+          </Flex>
+        </Flex>
+        {aside && <Flex wrap gap={token.marginXS} style={{ maxWidth: '100%', minWidth: 0 }}>{aside}</Flex>}
+      </Flex>}
 
-      <div className={`operational-overview__metrics operational-overview__metrics--${metrics.length}`}>
+      <Flex wrap className="banner-metrics" style={embedded ? { marginInline: -token.paddingLG, ...(!showHeader ? { borderTop: 0 } : {}) } : undefined}>
         {metrics.map((metric) => (
-          <div className="operational-overview__metric" key={metric.label}>
-            {metric.icon && <span className="operational-overview__metric-icon">{metric.icon}</span>}
-            <div className="min-w-0">
-              <Typography.Text>{metric.label}</Typography.Text>
-              <strong>{metric.value}</strong>
-              {metric.note && <span>{metric.note}</span>}
-            </div>
-          </div>
+          <Flex key={metric.label} align="center" gap={token.marginSM} className="banner-metric">
+            {metric.icon && <span className="banner-icon banner-icon--small">{metric.icon}</span>}
+            <Flex vertical gap={token.marginXXS} style={{ minWidth: 0 }}>
+              <Typography.Text type="secondary" style={{ fontSize: token.fontSizeSM }}>{metric.label}</Typography.Text>
+              <Typography.Text strong style={{ color: token.colorPrimary, fontSize: token.fontSizeHeading4, overflowWrap: 'anywhere' }}>{metric.value}</Typography.Text>
+              {metric.note && <Typography.Text type="secondary" style={{ fontSize: token.fontSizeSM }}>{metric.note}</Typography.Text>}
+            </Flex>
+          </Flex>
         ))}
-      </div>
-    </Card>
+      </Flex>
+    </>
   );
+  return embedded
+    ? <Skeleton loading={loading} active>{content}</Skeleton>
+    : <BannerSurface loading={loading} className={className} flush>{content}</BannerSurface>;
 }

@@ -246,6 +246,41 @@ export function FundTransferWorkspacePage() {
           {isBranchUser ? 'Quay lại Quỹ Chi Nhánh' : 'Quay lại Quỹ Chung'}
         </Button>
       )}
+      bannerContent={(
+        <div className="fund-transfer-context">
+          <div className="fund-transfer-context__item">
+            <Space align="start" size={12}>
+              <span className="fund-transfer-context__icon"><UserOutlined /></span>
+              <div>
+                <div className="fund-transfer-context__label">Người lập phiếu</div>
+                <div className="fund-transfer-context__value">{user?.name ?? '-'}</div>
+              </div>
+            </Space>
+          </div>
+          <div className="fund-transfer-context__item">
+            <Space align="start" size={12}>
+              <span className="fund-transfer-context__icon"><ShopOutlined /></span>
+              <div>
+                <div className="fund-transfer-context__label">Đơn vị gửi</div>
+                <div className="fund-transfer-context__value">
+                  {sourceBranch ? `${sourceBranch.code} - ${sourceBranch.name}` : 'Đang tải...'}
+                </div>
+              </div>
+            </Space>
+          </div>
+          <div className="fund-transfer-context__item">
+            <Space align="start" size={12}>
+              <span className="fund-transfer-context__icon"><SafetyCertificateOutlined /></span>
+              <div>
+                <div className="fund-transfer-context__label">Phạm vi</div>
+                <div className="fund-transfer-context__value">
+                  {isBranchUser ? 'Chi nhánh đang làm việc' : 'Hội sở (HO)'}
+                </div>
+              </div>
+            </Space>
+          </div>
+        </div>
+      )}
     >
       {isBranchCreationFlow && (
         <div className="mb-5 rounded-md border border-brand-100 bg-brand-50 px-5 py-4">
@@ -259,40 +294,6 @@ export function FundTransferWorkspacePage() {
           />
         </div>
       )}
-
-      <div className="fund-transfer-context mb-5">
-        <div className="fund-transfer-context__item">
-            <Space align="start" size={12}>
-              <span className="fund-transfer-context__icon"><UserOutlined /></span>
-              <div>
-                <div className="fund-transfer-context__label">Người lập phiếu</div>
-                <div className="fund-transfer-context__value">{user?.name ?? '-'}</div>
-              </div>
-            </Space>
-        </div>
-        <div className="fund-transfer-context__item">
-            <Space align="start" size={12}>
-              <span className="fund-transfer-context__icon"><ShopOutlined /></span>
-              <div>
-                <div className="fund-transfer-context__label">Đơn vị gửi</div>
-                <div className="fund-transfer-context__value">
-                  {sourceBranch ? `${sourceBranch.code} - ${sourceBranch.name}` : 'Đang tải...'}
-                </div>
-              </div>
-            </Space>
-        </div>
-        <div className="fund-transfer-context__item">
-            <Space align="start" size={12}>
-              <span className="fund-transfer-context__icon"><SafetyCertificateOutlined /></span>
-              <div>
-                <div className="fund-transfer-context__label">Phạm vi</div>
-                <div className="fund-transfer-context__value">
-                  {isBranchUser ? 'Chi nhánh đang làm việc' : 'Hội sở (HO)'}
-                </div>
-              </div>
-            </Space>
-        </div>
-      </div>
 
       <Row gutter={[20, 20]} align="stretch">
         <Col xs={24} xl={12} className="flex">

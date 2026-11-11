@@ -15,10 +15,10 @@ import {
   App,
   Alert,
   Button,
-  Card,
   Col,
   DatePicker,
   Descriptions,
+  Flex,
   Form,
   Input,
   List,
@@ -41,6 +41,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageScaffold } from '@/shared/components/PageScaffold';
 import { DailySummaryCard } from '@/shared/components/DailySummaryCard';
 import { DailySummaryModal } from '@/shared/components/DailySummaryModal';
+import { BannerSurface } from '@/shared/components/BannerSurface';
+import { SectionContainer } from '@/shared/components/SectionContainer';
 import { getApiErrorMessage } from '@/shared/utils/errors';
 import {
   formatDateTime,
@@ -661,110 +663,103 @@ export function TransactionsMainPage() {
         ? 'GĐ/KTTH theo dõi toàn bộ giao dịch theo chi nhánh, loại giao dịch và khoảng ngày.'
         : 'Theo dõi giao dịch của chi nhánh đang làm việc theo ca hiện tại.'}
       moduleName="transactions"
+      extra={isControlUser ? (
+        <Button icon={<FileDoneOutlined />} onClick={() => setAdjustmentListOpen(true)}>
+          Yêu cầu sửa / xóa
+          {pendingAdjustmentCount > 0 && <Tag color="gold" className="ml-1! mr-0!">{pendingAdjustmentCount} chờ duyệt</Tag>}
+        </Button>
+      ) : undefined}
+      bannerContent={(
+        <>
+          <BannerSurface embedded className="transaction-command-center" flush>
+            <div className="grid lg:grid-cols-[1fr_2fr]">
+              <div className="border-b border-white/15 p-4 lg:border-r lg:border-b-0">
+                <div className="mb-3 flex items-center gap-3">
+                  <div className="grid size-11 place-items-center rounded-lg bg-black text-brand-700">
+                    <FieldTimeOutlined />
+                  </div>
+                  <div>
+                    <Typography.Title level={4} className="m-0!">{isControlUser ? 'Toàn hệ thống' : currentShift?.branchName ?? 'Chưa có ca mở'}</Typography.Title>
+                  </div>
+                </div>
+                <div className="grid gap-2 text-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-white/75">{isControlUser ? 'Chi nhánh' : 'Mã ca'}</span>
+                    <Typography.Text strong className="font-mono!">
+                      {isControlUser
+                        ? branchFilter === 'ALL' ? 'Tất cả' : branchOptions.find((branch) => branch.value === branchFilter)?.label ?? branchFilter
+                        : activeShiftCode ?? '—'}
+                    </Typography.Text>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-white/75">{isControlUser ? 'Thời gian' : 'Người mở'}</span>
+                    <Typography.Text strong>
+                      {isControlUser
+                        ? selectedPeriodLabel
+                        : currentShift?.openedBy ?? '—'}
+                    </Typography.Text>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-white/75">{isControlUser ? 'Bộ lọc' : 'Thời gian mở'}</span>
+                    <Typography.Text strong>
+                      {isControlUser
+                        ? sourceFilter === 'ALL' ? 'Tất cả loại GD' : sourceMeta[sourceFilter].label
+                        : openedAt}
+                    </Typography.Text>
+                  </div>
+                </div>
+                {isControlUser && (
+                  <div className="mt-3">
+                    <Button className="w-full" icon={<ReloadOutlined />} onClick={clearFilters}>
+                      Xóa bộ lọc
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              <div className="p-4">
+                <Row gutter={[12, 12]}>
+                  <Col xs={24} sm={12}><Statistic title="Tổng số giao dịch" value={transactionSummary.count} /></Col>
+                  <Col xs={24} sm={12}>
+                    <Typography.Text type="secondary">Số lượng theo loại</Typography.Text>
+                    <Space wrap size={[token.marginXS, token.marginXXS]}>
+                      <Tag>WU: {transactionSummary.counts.WU}</Tag>
+                      <Tag>MG: {transactionSummary.counts.MG}</Tag>
+                      <Tag>Ngoại tệ: {transactionSummary.counts.FX}</Tag>
+                      <Tag>Chuyển tiền: {transactionSummary.counts.DOMESTIC}</Tag>
+                    </Space>
+                  </Col>
+                  <Col xs={24} sm={12}><Statistic title="Giá trị USD" value={transactionSummary.usd} formatter={(value) => formatUsd(Number(value))} /></Col>
+                  <Col xs={24} sm={12}><Statistic title="Giá trị VND" value={transactionSummary.vnd} formatter={(value) => formatVnd(Number(value))} /></Col>
+                </Row>
+              </div>
+
+              <div className="border-t border-white/15 p-4 lg:col-span-2">
+                {!isControlUser && <Tag color={canCreate ? 'green' : 'red'} className="mb-3!">{canCreate ? 'Ca đang mở' : 'Chưa thể tạo giao dịch'}</Tag>}
+                <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                  {createActions.map((action) => (
+                    <Button
+                      key={action.key}
+                      className="justify-start! border-transparent! bg-brand-700! text-black! shadow-sm! hover:border-transparent! hover:bg-brand-600! hover:text-black! hover:shadow-md! disabled:border-transparent! disabled:bg-slate-200! disabled:text-slate-400! disabled:shadow-none!"
+                      icon={action.icon}
+                      disabled={!isControlUser && !canCreate}
+                      onClick={() => navigate(action.path)}
+                    >
+                      {action.label}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </BannerSurface>
+        </>
+      )}
     >
-      <div className="space-y-4">
-        {isControlUser && (
-          <div className="flex justify-end">
-            <Button icon={<FileDoneOutlined />} onClick={() => setAdjustmentListOpen(true)}>
-              Yêu cầu sửa / xóa
-              {pendingAdjustmentCount > 0 && <Tag color="gold" className="ml-1! mr-0!">{pendingAdjustmentCount} chờ duyệt</Tag>}
-            </Button>
-          </div>
-        )}
-        <Card className="transaction-command-center polished-card" classNames={{ body: 'p-0!' }}>
-          <div className="grid xl:grid-cols-[1.1fr_1.4fr_1.1fr]">
-            <div className="border-b border-slate-200 p-5 xl:border-r xl:border-b-0">
-              <div className="mb-4 flex items-center gap-3">
-                <div className="grid size-11 place-items-center rounded-lg bg-black text-brand-700">
-                  <FieldTimeOutlined />
-                </div>
-                <div>
-                  <Typography.Text type="secondary" className="text-xs! font-semibold! uppercase">{isControlUser ? 'Phạm vi' : 'Ca giao dịch'}</Typography.Text>
-                  <Typography.Title level={4} className="m-0!">{isControlUser ? 'Toàn hệ thống' : currentShift?.branchName ?? 'Chưa có ca mở'}</Typography.Title>
-                </div>
-              </div>
-              <div className="grid gap-3 text-sm">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-slate-500">{isControlUser ? 'Chi nhánh' : 'Mã ca'}</span>
-                  <Typography.Text strong className="font-mono!">
-                    {isControlUser
-                      ? branchFilter === 'ALL' ? 'Tất cả' : branchOptions.find((branch) => branch.value === branchFilter)?.label ?? branchFilter
-                      : activeShiftCode ?? '—'}
-                  </Typography.Text>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-slate-500">{isControlUser ? 'Thời gian' : 'Người mở'}</span>
-                  <Typography.Text strong>
-                    {isControlUser
-                      ? selectedPeriodLabel
-                      : currentShift?.openedBy ?? '—'}
-                  </Typography.Text>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-slate-500">{isControlUser ? 'Bộ lọc' : 'Thời gian mở'}</span>
-                  <Typography.Text strong>
-                    {isControlUser
-                      ? sourceFilter === 'ALL' ? 'Tất cả loại GD' : sourceMeta[sourceFilter].label
-                      : openedAt}
-                  </Typography.Text>
-                </div>
-              </div>
-              {isControlUser && (
-                <div className="mt-5 border-t border-slate-200 pt-4">
-                  <Button className="w-full" icon={<ReloadOutlined />} onClick={clearFilters}>
-                    Xóa bộ lọc
-                  </Button>
-                </div>
-              )}
-            </div>
-
-            <div className="border-b border-slate-200 p-5 xl:border-r xl:border-b-0">
-              <Typography.Text type="secondary" className="mb-4 block text-xs! font-semibold! uppercase">{isControlUser ? 'Thống kê theo bộ lọc' : 'Thống kê trong ca'}</Typography.Text>
-              <Row gutter={[12, 12]}>
-                <Col xs={12} md={6} xl={12}><Statistic title="Tổng số giao dịch" value={transactionSummary.count} /></Col>
-                <Col xs={12} md={6} xl={12}>
-                  <Typography.Text type="secondary">Số lượng theo loại</Typography.Text>
-                  <Space wrap size={[token.marginXS, token.marginXXS]}>
-                    <Tag>WU: {transactionSummary.counts.WU}</Tag>
-                    <Tag>MG: {transactionSummary.counts.MG}</Tag>
-                    <Tag>Ngoại tệ: {transactionSummary.counts.FX}</Tag>
-                    <Tag>Chuyển tiền: {transactionSummary.counts.DOMESTIC}</Tag>
-                  </Space>
-                </Col>
-                <Col xs={12} md={6} xl={12}><Statistic title="Giá trị USD" value={transactionSummary.usd} formatter={(value) => formatUsd(Number(value))} /></Col>
-                <Col xs={12} md={6} xl={12}><Statistic title="Giá trị VND" value={transactionSummary.vnd} formatter={(value) => formatVnd(Number(value))} /></Col>
-              </Row>
-            </div>
-
-            <div className="p-5">
-              <div className="mb-4 flex items-center justify-between gap-3">
-                <div>
-                  <Typography.Text type="secondary" className="text-xs! font-semibold! uppercase">Tạo giao dịch</Typography.Text>
-                  <Typography.Title level={5} className="m-0!">Chọn nghiệp vụ</Typography.Title>
-                </div>
-                <Tag color={isControlUser ? 'blue' : canCreate ? 'green' : 'red'}>{isControlUser ? 'CONTROL' : canCreate ? 'OPEN' : 'LOCKED'}</Tag>
-              </div>
-              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
-                {createActions.map((action) => (
-                  <Button
-                    key={action.key}
-                    className="justify-start! border-transparent! bg-brand-700! text-black! shadow-sm! hover:border-transparent! hover:bg-brand-600! hover:text-black! hover:shadow-md! disabled:border-transparent! disabled:bg-slate-200! disabled:text-slate-400! disabled:shadow-none!"
-                    icon={action.icon}
-                    disabled={!isControlUser && !canCreate}
-                    onClick={() => navigate(action.path)}
-                  >
-                    {action.label}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </Card>
-
-        <Card
+      <Flex vertical gap={token.marginLG}>
+        <SectionContainer
           title="Giao dịch theo ngày"
           extra={<Tag>{dailyGroups.length} ngày · {filteredTransactions.length} giao dịch</Tag>}
-          style={{ background: token.colorFillAlter, borderColor: token.colorBorderSecondary, borderRadius: token.borderRadiusLG, boxShadow: token.boxShadowTertiary }}
+          tone="subtle"
           styles={{ body: { padding: token.padding } }}
         >
           <Row gutter={[12, 12]} className="mb-4">
@@ -825,12 +820,14 @@ export function TransactionsMainPage() {
                 count={group.records.length}
                 countLabel="giao dịch"
                 metrics={[
-                  { label: 'Số lượng theo loại', value: <Space wrap size={[token.marginXS, token.marginXXS]}>
-                    <Tag>WU: {group.summary.counts.WU}</Tag>
-                    <Tag>MG: {group.summary.counts.MG}</Tag>
-                    <Tag>Ngoại tệ: {group.summary.counts.FX}</Tag>
-                    <Tag>Chuyển tiền: {group.summary.counts.DOMESTIC}</Tag>
-                  </Space> },
+                  {
+                    label: 'Số lượng theo loại', value: <Space wrap size={[token.marginXS, token.marginXXS]}>
+                      <Tag>WU: {group.summary.counts.WU}</Tag>
+                      <Tag>MG: {group.summary.counts.MG}</Tag>
+                      <Tag>Ngoại tệ: {group.summary.counts.FX}</Tag>
+                      <Tag>Chuyển tiền: {group.summary.counts.DOMESTIC}</Tag>
+                    </Space>
+                  },
                   { label: 'Giá trị USD', value: formatUsd(group.summary.usd) },
                   { label: 'Giá trị VND', value: formatVnd(group.summary.vnd) },
                 ]}
@@ -838,8 +835,8 @@ export function TransactionsMainPage() {
               />
             </List.Item>}
           />}
-        </Card>
-      </div>
+        </SectionContainer>
+      </Flex>
 
       <DailySummaryModal<AggregatedTransaction>
         key={selectedDay ?? 'closed'}
@@ -867,14 +864,16 @@ export function TransactionsMainPage() {
             };
             return column;
           }),
-          expandable: { expandedRowRender: (record) => <Descriptions size="small" column={{ xs: 1, sm: 2 }} items={[
-            { key: 'customer', label: 'Khách hàng', children: record.customerName || '-' },
-            { key: 'reference', label: 'Mã tham chiếu', children: record.customerReference || '-' },
-            { key: 'amount', label: 'Giá trị giao dịch', children: record.amountLabel },
-            { key: 'rate', label: 'Tỷ giá / phí', children: record.valueDetail || record.type },
-            { key: 'debt', label: 'Công nợ', children: record.debtLabel || '-' },
-            { key: 'branch', label: 'Chi nhánh / ca', children: `${record.branch} / ${record.shiftCode || '-'}` },
-          ]} /> },
+          expandable: {
+            expandedRowRender: (record) => <Descriptions size="small" column={{ xs: 1, sm: 2 }} items={[
+              { key: 'customer', label: 'Khách hàng', children: record.customerName || '-' },
+              { key: 'reference', label: 'Mã tham chiếu', children: record.customerReference || '-' },
+              { key: 'amount', label: 'Giá trị giao dịch', children: record.amountLabel },
+              { key: 'rate', label: 'Tỷ giá / phí', children: record.valueDetail || record.type },
+              { key: 'debt', label: 'Công nợ', children: record.debtLabel || '-' },
+              { key: 'branch', label: 'Chi nhánh / ca', children: `${record.branch} / ${record.shiftCode || '-'}` },
+            ]} />
+          },
         }}
       />
 

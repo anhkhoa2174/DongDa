@@ -248,21 +248,24 @@ export function BankAccountsPage() {
       extra={canManage ? (
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>Thêm tài khoản</Button>
       ) : undefined}
+      bannerContent={(
+        <>
+          <OperationalOverviewCard embedded showHeader={false}
+            eyebrow="Tổng quan ngân hàng"
+            title="Số dư ngân hàng"
+            icon={<BankOutlined />}
+            metrics={[
+              { label: 'Tổng VND', value: formatVnd(totalVnd), note: 'Số dư thực tế', icon: <WalletOutlined /> },
+              { label: 'Tổng USD', value: formatUsd(totalUsd), note: 'Số dư thực tế', icon: <DollarOutlined /> },
+              { label: 'Tài khoản', value: `${accounts.length} TK`, note: 'Đang theo dõi', icon: <BankOutlined /> },
+              { label: 'Chi nhánh', value: `${branchCount} CN`, note: 'Có tài khoản', icon: <ShopOutlined /> },
+            ]}
+            loading={isLoading}
+          />
+        </>
+      )}
     >
       <Space direction="vertical" size={16} className="w-full">
-        <OperationalOverviewCard
-          eyebrow="Tổng quan ngân hàng"
-          title="Số dư ngân hàng"
-          icon={<BankOutlined />}
-          meta={`${accounts.length} tài khoản đang hoạt động trên ${branchCount} chi nhánh`}
-          metrics={[
-            { label: 'Tổng VND', value: formatVnd(totalVnd), note: 'Số dư thực tế', icon: <WalletOutlined /> },
-            { label: 'Tổng USD', value: formatUsd(totalUsd), note: 'Số dư thực tế', icon: <DollarOutlined /> },
-            { label: 'Tài khoản', value: `${accounts.length} TK`, note: 'Đang theo dõi', icon: <BankOutlined /> },
-            { label: 'Chi nhánh', value: `${branchCount} CN`, note: 'Có tài khoản', icon: <ShopOutlined /> },
-          ]}
-          loading={isLoading}
-        />
 
         <Card className="bank-advance-card" classNames={{ body: 'p-0!' }}>
           <div className="bank-advance-card__header">

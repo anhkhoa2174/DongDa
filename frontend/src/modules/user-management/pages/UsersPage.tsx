@@ -19,7 +19,6 @@ import {
   Row,
   Select,
   Space,
-  Statistic,
   Table,
   Tag,
   Typography,
@@ -28,6 +27,7 @@ import type { ColumnsType } from 'antd/es/table';
 import axios from 'axios';
 import { useMemo, useState } from 'react';
 import { PageScaffold } from '@/shared/components/PageScaffold';
+import { OperationalOverviewCard } from '@/shared/components/OperationalOverviewCard';
 import { formatDateTime } from '@/shared/utils/formatters';
 import type {
   CreateUserPayload,
@@ -216,15 +216,14 @@ export function UsersPage() {
       title="Người dùng"
       description="Quản lý tài khoản KTTH và nhân viên trong toàn hệ thống."
       moduleName="user-management"
+      bannerContent={<OperationalOverviewCard embedded showHeader={false} eyebrow="Tổng quan tài khoản" title="Tài khoản toàn hệ thống" icon={<TeamOutlined />} metrics={[
+        { label: 'Tổng tài khoản', value: String(stats.total) },
+        { label: 'Đang hoạt động', value: String(stats.active) },
+        { label: 'KTTH', value: String(stats.managers), icon: <BankOutlined /> },
+        { label: 'Nhân viên', value: String(stats.staff), icon: <UserOutlined /> },
+      ]} />}
       extra={<Button type="primary" icon={<PlusOutlined />} onClick={openAccountModal}>Tạo tài khoản</Button>}
     >
-      <Row gutter={[16, 16]} className="mb-4">
-        <Col xs={12} lg={6}><Card><Statistic title="Tổng tài khoản" value={stats.total} prefix={<TeamOutlined />} /></Card></Col>
-        <Col xs={12} lg={6}><Card><Statistic title="Đang hoạt động" value={stats.active} valueStyle={{ color: '#15803d' }} /></Card></Col>
-        <Col xs={12} lg={6}><Card><Statistic title="KTTH" value={stats.managers} prefix={<BankOutlined />} /></Card></Col>
-        <Col xs={12} lg={6}><Card><Statistic title="Nhân viên" value={stats.staff} prefix={<UserOutlined />} /></Card></Col>
-      </Row>
-
       <Card className="mb-4">
         <Row gutter={[12, 12]}>
           <Col xs={24} md={10}>

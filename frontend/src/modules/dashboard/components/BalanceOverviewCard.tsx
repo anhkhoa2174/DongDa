@@ -1,5 +1,6 @@
-import { Button, Card, Space, Tag, Typography } from 'antd';
+import { Button, Space, Tag, Typography } from 'antd';
 import type { ReactNode } from 'react';
+import { BannerSurface } from '@/shared/components/BannerSurface';
 
 export type BalanceAction = {
   label: string;
@@ -31,6 +32,7 @@ type BalanceOverviewCardProps = {
   sparklineBars: number[];
   actions: BalanceAction[];
   loading?: boolean;
+  embedded?: boolean;
 };
 
 export function BalanceOverviewCard({
@@ -47,12 +49,13 @@ export function BalanceOverviewCard({
   sparklineBars,
   actions,
   loading = false,
+  embedded = false,
 }: BalanceOverviewCardProps) {
   return (
-    <Card
+    <BannerSurface
+      embedded={embedded}
       loading={loading}
       className={`balance-card${compactPrimaryAmount ? ' balance-card--compact-primary' : ''}${emphasizeSubBalances ? ' balance-card--emphasized-balances' : ''}`}
-      bordered={false}
     >
       <div className="balance-card__content">
         <div className="balance-card__main">
@@ -74,7 +77,7 @@ export function BalanceOverviewCard({
         </div>
 
         <div className="balance-card__sparkline">
-          <Typography.Text className="balance-card__eyebrow">Sparkline 7 ngày</Typography.Text>
+          <Typography.Text className="balance-card__eyebrow">7 ngày gần nhất</Typography.Text>
           <div className="sparkline">
             {sparklineBars.map((height, index) => (
               <span
@@ -109,6 +112,6 @@ export function BalanceOverviewCard({
           </Button>
         ))}
       </Space>
-    </Card>
+    </BannerSurface>
   );
 }

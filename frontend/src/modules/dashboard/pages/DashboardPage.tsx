@@ -1,4 +1,3 @@
-import { PageScaffold } from '@/shared/components/PageScaffold';
 import { useAuthStore } from '@/modules/auth/model/auth.store';
 import { BranchDashboardPage } from './BranchDashboardPage';
 import { CompanyDashboardPage } from './CompanyDashboardPage';
@@ -15,9 +14,7 @@ export function DashboardPage({ scope }: DashboardPageProps) {
     ? 'Theo dõi quỹ chi nhánh, ca làm việc và giao dịch trong phạm vi chi nhánh.'
     : 'Theo dõi tổng vốn, quỹ chung, công nợ, ngân hàng và cảnh báo toàn hệ thống.';
 
-  return (
-    <PageScaffold title={title} description={description} moduleName="dashboard">
-      {effectiveScope === 'branch' ? <BranchDashboardPage /> : <CompanyDashboardPage />}
-    </PageScaffold>
-  );
+  return effectiveScope === 'branch'
+    ? <BranchDashboardPage pageTitle={title} pageDescription={description} />
+    : <CompanyDashboardPage pageTitle={title} pageDescription={description} />;
 }

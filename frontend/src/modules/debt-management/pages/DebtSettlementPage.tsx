@@ -31,6 +31,7 @@ import { DATE_INPUT_FORMAT, DATE_RANGE_PLACEHOLDERS } from '@/shared/utils/dateP
 import { OperationalOverviewCard } from '@/shared/components/OperationalOverviewCard';
 import { DailySummaryCard } from '@/shared/components/DailySummaryCard';
 import { DailySummaryModal } from '@/shared/components/DailySummaryModal';
+import { SectionContainer } from '@/shared/components/SectionContainer';
 import { useAuthStore } from '@/modules/auth/model/auth.store';
 import { hasPermission } from '@/modules/auth/model/permissions';
 import {
@@ -357,24 +358,28 @@ export function DebtSettlementPage() {
       title="Công Nợ"
       description="Theo dõi và giải quyết công nợ WU/MG theo ngày, chi nhánh và loại tiền trên một màn hình."
       moduleName="debt-management"
+      bannerContent={(
+        <>
+          <OperationalOverviewCard embedded showHeader={false}
+            eyebrow="Tổng quan hiện tại"
+            title="Công nợ WU/MG toàn hệ thống"
+            icon={<PayCircleOutlined />}
+            metrics={[
+              { label: 'Còn nợ VND', value: formatCurrency(totals.outstandingVnd, 'VND') },
+              { label: 'Còn nợ USD', value: formatCurrency(totals.outstandingUsd, 'USD') },
+              { label: 'Chờ đối chiếu', value: `${totals.pending} khoản` },
+              { label: 'Chờ thanh toán', value: `${totals.reconciled} khoản`, note: `${totals.settled} khoản đã thanh toán` },
+            ]}
+          />
+        </>
+      )}
     >
       <Space direction="vertical" size={16} className="w-full">
-        <OperationalOverviewCard
-          eyebrow="Tổng quan hiện tại"
-          title="Công nợ WU/MG toàn hệ thống"
-          icon={<PayCircleOutlined />}
-          metrics={[
-            { label: 'Còn nợ VND', value: formatCurrency(totals.outstandingVnd, 'VND') },
-            { label: 'Còn nợ USD', value: formatCurrency(totals.outstandingUsd, 'USD') },
-            { label: 'Chờ đối chiếu', value: `${totals.pending} khoản` },
-            { label: 'Chờ thanh toán', value: `${totals.reconciled} khoản`, note: `${totals.settled} khoản đã thanh toán` },
-          ]}
-        />
 
-        <Card
+        <SectionContainer
           title="Công nợ theo ngày"
           extra={<Tag>{dailyGroups.length} ngày · {visibleDebts.length} khoản</Tag>}
-          style={{ background: token.colorFillAlter, borderColor: token.colorBorderSecondary, borderRadius: token.borderRadiusLG, boxShadow: token.boxShadowTertiary }}
+          tone="subtle"
           styles={{ body: { padding: token.padding } }}
         >
           <Form form={filterForm} initialValues={{ status: 'ALL' }} className="mb-4">
@@ -476,10 +481,10 @@ export function DebtSettlementPage() {
                       })),
                     ]}
                     status={<>
-                        {group.pending > 0 && <Tag color="gold">Chờ đối chiếu {group.pending}</Tag>}
-                        {group.reconciled > 0 && <Tag color="blue">Đã đối chiếu {group.reconciled}</Tag>}
-                        {group.settled > 0 && <Tag color="green">Đã thanh toán {group.settled}</Tag>}
-                        {group.cancelled > 0 && <Tag>Đã hủy {group.cancelled}</Tag>}
+                      {group.pending > 0 && <Tag color="gold">Chờ đối chiếu {group.pending}</Tag>}
+                      {group.reconciled > 0 && <Tag color="blue">Đã đối chiếu {group.reconciled}</Tag>}
+                      {group.settled > 0 && <Tag color="green">Đã thanh toán {group.settled}</Tag>}
+                      {group.cancelled > 0 && <Tag>Đã hủy {group.cancelled}</Tag>}
                     </>}
                     onClick={() => setSelectedDay(group.day)}
                   />
@@ -487,7 +492,7 @@ export function DebtSettlementPage() {
               )}
             />
           )}
-        </Card>
+        </SectionContainer>
       </Space>
 
       <DailySummaryModal<DebtAccountSummaryDto>
@@ -517,10 +522,12 @@ export function DebtSettlementPage() {
             getCheckboxProps: (record) => ({ disabled: record.status !== 'RECONCILED' || record.outstanding <= 0 }),
           } : undefined,
           onChange: (_pagination, _filters, _sorter, extra) => { if (extra.action === 'filter') setSelectedDebtIds([]); },
-          expandable: { expandedRowRender: (record) => <Descriptions size="small" column={{ xs: 1, sm: 2 }} items={[
-            { key: 'name', label: 'Công nợ', children: record.name },
-            { key: 'transaction', label: 'Mã giao dịch', children: record.transactionId ?? '-' },
-          ]} /> },
+          expandable: {
+            expandedRowRender: (record) => <Descriptions size="small" column={{ xs: 1, sm: 2 }} items={[
+              { key: 'name', label: 'Công nợ', children: record.name },
+              { key: 'transaction', label: 'Mã giao dịch', children: record.transactionId ?? '-' },
+            ]} />
+          },
         }}
       />
 

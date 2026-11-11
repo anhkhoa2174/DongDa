@@ -296,6 +296,45 @@ export function ShiftWorkspacePage() {
       title="Ca làm việc & Kiểm quỹ"
       description="Staff xác nhận tồn quỹ đầu ca để mở ca, tạo giao dịch trong ca mở, rồi kiểm quỹ cuối ca khi đóng."
       moduleName="shift-management"
+      bannerContent={branchId && !isBusy ? (
+        <div className="shift-toolbar">
+          <div className="shift-toolbar__content">
+            <Space wrap size={10}>
+              <Tag color={shift ? 'green' : 'gold'}>
+                {shift ? 'CA ĐANG MỞ' : 'CHƯA MỞ CA'}
+              </Tag>
+              <Typography.Text strong>{branchName}</Typography.Text>
+              <Typography.Text type="secondary">
+                {shift ? `${shift.shiftCode} · Mở lúc ${formatDateTime(shift.openedAt)}` : 'Chưa ghi nhận kiểm quỹ đầu ca'}
+              </Typography.Text>
+            </Space>
+            <Space wrap className="shift-toolbar__actions">
+              {shift && (
+                <Button
+                  className="shift-hero__count-button"
+                  icon={<SafetyCertificateOutlined />}
+                  onClick={showCountModal}
+                  disabled={allCountItems.length === 0}
+                  size="large"
+                >
+                  Kiểm quỹ
+                </Button>
+              )}
+              <Button
+                className={shift ? 'shift-hero__close-button' : 'shift-hero__open-button'}
+                type={shift ? 'default' : 'primary'}
+                danger={Boolean(shift)}
+                icon={shift ? <LockOutlined /> : <PlayCircleOutlined />}
+                onClick={shift ? showCloseModal : showOpenModal}
+                disabled={!shift && allCountItems.length === 0}
+                size="large"
+              >
+                {shift ? 'Kiểm quỹ và đóng ca' : 'Kiểm quỹ và mở ca'}
+              </Button>
+            </Space>
+          </div>
+        </div>
+      ) : undefined}
     >
       {!branchId ? (
         <Result
@@ -309,43 +348,6 @@ export function ShiftWorkspacePage() {
         </Card>
       ) : (
         <div className="shift-workspace">
-          <Card size="small" className="shift-toolbar">
-            <div className="shift-toolbar__content">
-              <Space wrap size={10}>
-                <Tag color={shift ? 'green' : 'gold'}>
-                  {shift ? 'CA ĐANG MỞ' : 'CHƯA MỞ CA'}
-                </Tag>
-                <Typography.Text strong>{branchName}</Typography.Text>
-                <Typography.Text type="secondary">
-                  {shift ? `${shift.shiftCode} · Mở lúc ${formatDateTime(shift.openedAt)}` : 'Chưa ghi nhận kiểm quỹ đầu ca'}
-                </Typography.Text>
-              </Space>
-              <Space wrap className="shift-toolbar__actions">
-                {shift && (
-                  <Button
-                    className="shift-hero__count-button"
-                    icon={<SafetyCertificateOutlined />}
-                    onClick={showCountModal}
-                    disabled={allCountItems.length === 0}
-                    size="large"
-                  >
-                    Kiểm quỹ
-                  </Button>
-                )}
-                <Button
-                  className={shift ? 'shift-hero__close-button' : 'shift-hero__open-button'}
-                  type={shift ? 'default' : 'primary'}
-                  danger={Boolean(shift)}
-                  icon={shift ? <LockOutlined /> : <PlayCircleOutlined />}
-                  onClick={shift ? showCloseModal : showOpenModal}
-                  disabled={!shift && allCountItems.length === 0}
-                  size="large"
-                >
-                  {shift ? 'Kiểm quỹ và đóng ca' : 'Kiểm quỹ và mở ca'}
-                </Button>
-              </Space>
-            </div>
-          </Card>
 
           <Row gutter={[16, 16]}>
             <Col xs={24} xl={16} className="flex">
