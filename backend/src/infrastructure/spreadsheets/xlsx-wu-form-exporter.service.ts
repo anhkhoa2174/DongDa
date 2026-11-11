@@ -34,6 +34,7 @@ export class XlsxWuFormExporterService implements IWuFormExporter {
 
       if (bank === 'ACB') prepareAcbTemplate(entries, paths, targetName);
       patchSheet(entries, paths, targetName, outputCells(dto, bank, isVietnamese));
+      matchCellFont(entries, paths.get(targetName)!, bank === 'ACB' ? 'D8' : 'G16', bank === 'ACB' ? 'D7' : 'D14');
       keepOnlySheet(entries, workbookXml, paths, targetName, bank);
       removeStaleCalculationChain(entries);
       removeExternalLinks(entries);
@@ -103,7 +104,7 @@ function outputCells(dto: CreateWuDto, bank: WuFormBank, isVietnamese: boolean):
       C41: paidAmount,
       G41: issueDate,
       I41: expiryDate,
-      C43: dto.appliedRate,
+      C43: '',
     };
     return cells;
   }
@@ -124,6 +125,44 @@ function prepareAcbTemplate(entries: ZipEntries, paths: Map<string, string>, nam
     .replace('<mergeCells count="78">', '<mergeCells count="79">')
     .replace('<mergeCell ref="A8:N9"/>', '<mergeCell ref="A8:C9"/><mergeCell ref="D8:N9"/>');
   entries[path] = strToU8(xml);
+}
+
+function matchCellFont(entries: ZipEntries, sheetPath: string, target: string, source: string) {
+  let sheet = readXml(entries, sheetPath);
+  const cellTag = (address: string) => {
+    const tag = sheet.match(new RegExp(`<c\\b[^>]*\\br="${address}"[^>]*>`))?.[0];
+    if (!tag) throw new Error(`Không tìm thấy ô ${address} trong file mẫu`);
+    return tag;
+  };
+  const sourceTag = cellTag(source);
+  const targetTag = cellTag(target);
+  const styles = readXml(entries, 'xl/styles.xml');
+  const cellXfs = styles.match(/<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/);
+  const formats = cellXfs?.[1].match(/<xf\b[^>]*(?:\/>|>[\s\S]*?<\/xf>)/g);
+  const sourceFormat = formats?.[Number(xmlAttribute(sourceTag, 's') ?? 0)];
+  const targetFormat = formats?.[Number(xmlAttribute(targetTag, 's') ?? 0)];
+  if (!cellXfs || !formats || !sourceFormat || !targetFormat) throw new Error('Định dạng ô trong file mẫu không hợp lệ');
+  const fontId = xmlAttribute(sourceFormat, 'fontId');
+  if (fontId === undefined) throw new Error('Ô quốc gia trong file mẫu thiếu font');
+  if (xmlAttribute(targetFormat, 'fontId') === fontId && xmlAttribute(targetFormat, 'applyFont') === '1') return;
+  // Copy only the font so the state's merged-cell borders and layout stay intact.
+  const matchedFormat = targetFormat
+    .replace(/\bfontId="[^"]*"/, `fontId="${fontId}"`)
+    .replace(/\s+applyFont="[^"]*"/g, '')
+    .replace('<xf ', '<xf applyFont="1" ');
+  let styleIndex = formats.indexOf(matchedFormat);
+  if (styleIndex < 0) {
+    styleIndex = formats.length;
+    const updatedXfs = cellXfs[0]
+      .replace(/\bcount="\d+"/, `count="${formats.length + 1}"`)
+      .replace('</cellXfs>', `${matchedFormat}</cellXfs>`);
+    entries['xl/styles.xml'] = strToU8(styles.replace(cellXfs[0], updatedXfs));
+  }
+  const updatedTag = /\bs="[^"]*"/.test(targetTag)
+    ? targetTag.replace(/\bs="[^"]*"/, `s="${styleIndex}"`)
+    : targetTag.replace('<c ', `<c s="${styleIndex}" `);
+  sheet = sheet.replace(targetTag, updatedTag);
+  entries[sheetPath] = strToU8(sheet);
 }
 
 function resolveSheetPaths(workbookXml: string, relationshipsXml: string) {

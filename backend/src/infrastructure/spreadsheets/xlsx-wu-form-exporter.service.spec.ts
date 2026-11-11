@@ -46,7 +46,7 @@ describe('XlsxWuFormExporterService', () => {
     expect(sheet).toMatch(/<c[^>]*r="C20"[^>]*>[\s\S]*?<t[^>]*>Lao động \/ Work permit<\/t>/);
     expect(sheet).toMatch(/<c[^>]*r="J22"[^>]*>[\s\S]*?<t[^>]*>VIETNAM<\/t>/);
     expect(sheet).toMatch(/<c[^>]*r="C35"[^>]*>[\s\S]*?<t[^>]*>275-145-4064<\/t>/);
-    expect(sheet).toMatch(/<c[^>]*r="C43"[^>]*><v>25500<\/v><\/c>/);
+    expect(sheet).toMatch(/<c[^>]*r="C43"[^>]*>\s*<is><t[^>]*><\/t><\/is><\/c>/);
     expect(strFromU8(exported['xl/workbook.xml'])).toContain('name="PHIẾU ACB (VN)" sheetId="1" r:id="rId1"/>');
     expect((strFromU8(exported['xl/workbook.xml']).match(/<sheet\b/g) ?? [])).toHaveLength(1);
     expect(strFromU8(exported['xl/_rels/workbook.xml.rels'])).not.toContain('calcChain');
@@ -62,6 +62,33 @@ describe('XlsxWuFormExporterService', () => {
     const sheet = strFromU8(unzipSync(result.buffer)['xl/worksheets/sheet6.xml']);
     expect(sheet).toMatch(/<c[^>]*r="D18"[^>]*><v>4100000<\/v><\/c>/);
     expect(sheet).toMatch(/<c[^>]*r="I18"[^>]*>[\s\S]*?<t[^>]*>VND<\/t>/);
+  });
+
+  it.each([
+    ['ACB', 'VIETNAM', 'D8', 'D7'],
+    ['ACB', 'UNITED KINGDOM', 'D8', 'D7'],
+    ['MSB', 'VIETNAM', 'G16', 'D14'],
+    ['MSB', 'UNITED KINGDOM', 'G16', 'D14'],
+  ] as const)('matches the state font to the country font on %s for %s', async (bank, country, stateCell, countryCell) => {
+    const result = await new XlsxWuFormExporterService().export(bank, {
+      ...dto, identityIssuingCountry: country,
+    });
+    const entries = unzipSync(result.buffer);
+    const sheetPath = Object.keys(entries).find((path) => /^xl\/worksheets\/sheet\d+\.xml$/.test(path))!;
+    const sheet = strFromU8(entries[sheetPath]);
+    const styles = strFromU8(entries['xl/styles.xml']);
+    const formats = styles.match(/<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/)![1]
+      .match(/<xf\b[^>]*(?:\/>|>[\s\S]*?<\/xf>)/g)!;
+    const fontId = (address: string) => {
+      const cell = sheet.match(new RegExp(`<c\\b[^>]*\\br="${address}"[^>]*>`))![0];
+      const styleIndex = Number(cell.match(/\bs="(\d+)"/)?.[1] ?? 0);
+      return formats[styleIndex].match(/\bfontId="(\d+)"/)![1];
+    };
+    expect(fontId(stateCell)).toBe(fontId(countryCell));
+    const workbook = XLSX.read(result.buffer, { type: 'buffer' });
+    const output = workbook.Sheets[workbook.SheetNames[0]];
+    expect(output[stateCell].v).toBe('California');
+    if (bank === 'ACB') expect(output.C43?.v ?? '').toBe('');
   });
 
   it('uses the same new ACB form for Vietnamese identity documents', async () => {
