@@ -24,7 +24,7 @@ import {
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
-  BankOutlined, CheckCircleOutlined, EyeOutlined, PayCircleOutlined, ReloadOutlined, SearchOutlined, WalletOutlined,
+  BankOutlined, CheckCircleOutlined, EyeOutlined, PayCircleOutlined, ReloadOutlined, WalletOutlined,
 } from '@ant-design/icons';
 import { PageScaffold } from '@/shared/components/PageScaffold';
 import { DATE_INPUT_FORMAT, DATE_RANGE_PLACEHOLDERS } from '@/shared/utils/datePicker';
@@ -96,7 +96,6 @@ export function DebtSettlementPage() {
   const role = useAuthStore((state) => state.user?.role);
   const canSettle = hasPermission(role, 'debt.settle');
   const [query, setQuery] = useState<ListDebtsParams>({});
-  const [keyword, setKeyword] = useState('');
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [settlementCurrency, setSettlementCurrency] = useState<'USD' | 'VND' | null>(null);
   const [settleGroup, setSettleGroup] = useState<DebtSettlementGroup | null>(null);
@@ -151,18 +150,7 @@ export function DebtSettlementPage() {
     () => new Map(branches.map((branch) => [branch.id, branch.name])),
     [branches],
   );
-  const visibleDebts = useMemo(() => {
-    const normalizedKeyword = keyword.trim().toLocaleLowerCase('vi');
-    return debts.filter((debt) => {
-      const searchableText = [
-        debt.providerCode,
-        debt.currencyCode,
-        debt.name,
-        branchById.get(debt.branchId),
-      ].filter(Boolean).join(' ').toLocaleLowerCase('vi');
-      return !normalizedKeyword || searchableText.includes(normalizedKeyword);
-    });
-  }, [branchById, debts, keyword]);
+  const visibleDebts = debts;
   const dailyGroups = useMemo(() => {
     const groups = new Map<string, DebtAccountSummaryDto[]>();
     for (const debt of visibleDebts) {
@@ -206,12 +194,11 @@ export function DebtSettlementPage() {
   const resetFilters = () => {
     filterForm.resetFields();
     setQuery({});
-    setKeyword('');
   };
 
   useEffect(() => {
     setSelectedDebtIds([]);
-  }, [keyword, query, selectedDay]);
+  }, [query, selectedDay]);
 
   const openSettlement = (group: DebtSettlementGroup) => {
     const bankIds = [...new Set(group.accounts.map((account) => account.settlementBankAccountId).filter((id): id is string => Boolean(id)))];
@@ -392,7 +379,7 @@ export function DebtSettlementPage() {
         >
           <Form form={filterForm} initialValues={{ status: 'ALL' }} className="mb-4">
             <Row gutter={[8, 8]}>
-              <Col xs={24} md={12} xl={5}>
+              <Col xs={24} md={12} xl={6}>
                 <Form.Item name="dateRange" noStyle>
                   <RangePicker
                     className="w-full"
@@ -406,23 +393,7 @@ export function DebtSettlementPage() {
                   />
                 </Form.Item>
               </Col>
-              <Col xs={24} md={12} xl={4}>
-                <Form.Item name="bankAccountId" noStyle>
-                  <Select
-                    className="w-full"
-                    allowClear
-                    showSearch
-                    optionFilterProp="label"
-                    placeholder="Tất cả ngân hàng"
-                    options={bankAccounts.map((account) => ({
-                      value: account.id,
-                      label: formatBankAccountLabel(account),
-                    }))}
-                    onChange={(bankAccountId) => setQuery((current) => ({ ...current, bankAccountId }))}
-                  />
-                </Form.Item>
-              </Col>
-              <Col xs={24} md={12} xl={4}>
+              <Col xs={24} md={12} xl={5}>
                 <Form.Item name="branchId" noStyle>
                   <Select
                     className="w-full"
@@ -435,17 +406,7 @@ export function DebtSettlementPage() {
                   />
                 </Form.Item>
               </Col>
-              <Col xs={24} md={12} xl={3}>
-                <Form.Item name="keyword" noStyle>
-                  <Input
-                    allowClear
-                    prefix={<SearchOutlined className="text-slate-400" />}
-                    placeholder="Tìm công nợ..."
-                    onChange={(event) => setKeyword(event.target.value)}
-                  />
-                </Form.Item>
-              </Col>
-              <Col xs={12} md={6} xl={2}>
+              <Col xs={12} md={6} xl={3}>
                 <Form.Item name="providerCode" noStyle>
                   <Select
                     className="w-full"
@@ -456,7 +417,7 @@ export function DebtSettlementPage() {
                   />
                 </Form.Item>
               </Col>
-              <Col xs={12} md={6} xl={2}>
+              <Col xs={12} md={6} xl={3}>
                 <Form.Item name="currencyCode" noStyle>
                   <Select
                     className="w-full"
@@ -467,7 +428,7 @@ export function DebtSettlementPage() {
                   />
                 </Form.Item>
               </Col>
-              <Col xs={12} md={6} xl={2}>
+              <Col xs={12} md={6} xl={4}>
                 <Form.Item name="status" noStyle>
                   <Select
                     className="w-full"
@@ -482,7 +443,7 @@ export function DebtSettlementPage() {
                   />
                 </Form.Item>
               </Col>
-              <Col xs={12} md={6} xl={2}>
+              <Col xs={12} md={6} xl={3}>
                 <Form.Item noStyle>
                   <Button className="w-full" icon={<ReloadOutlined />} onClick={resetFilters}>Xóa bộ lọc</Button>
                 </Form.Item>

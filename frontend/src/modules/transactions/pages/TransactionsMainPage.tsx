@@ -138,9 +138,8 @@ export function TransactionsMainPage() {
     queryKey: ['domestic-transfers', scopedBranchId ?? 'all'],
     queryFn: () => domesticTransferApi.list(scopedBranchId),
   });
-  const [keyword, setKeyword] = useState('');
   const [sourceFilter, setSourceFilter] = useState<'ALL' | TransactionSource>('ALL');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | TransactionStatus>('ALL');
+  const [currencyFilter, setCurrencyFilter] = useState<'ALL' | 'USD' | 'VND'>('ALL');
   const [branchFilter, setBranchFilter] = useState<string>('ALL');
   const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
   const [deactivateTarget, setDeactivateTarget] = useState<AggregatedTransaction | null>(null);
@@ -409,17 +408,16 @@ export function TransactionsMainPage() {
   const filteredTransactions = useMemo(
     () =>
       transactions.filter((transaction) => {
-        const matchesKeyword = JSON.stringify(transaction).toLowerCase().includes(keyword.toLowerCase());
         const matchesSource = sourceFilter === 'ALL' || transaction.source === sourceFilter;
-        const matchesStatus = statusFilter === 'ALL' || transaction.status === statusFilter;
+        const matchesCurrency = currencyFilter === 'ALL' || transaction.summaryCurrency === currencyFilter;
         const matchesBranchScope = isControlUser || !scopedBranchId || transaction.branchId === scopedBranchId;
         const matchesBranch = !isControlUser || branchFilter === 'ALL' || transaction.branchId === branchFilter;
         const createdAt = Date.parse(transaction.createdAtRaw);
         const matchesDate = !dateRange?.[0] || !dateRange?.[1]
           || (createdAt >= dateRange[0].startOf('day').valueOf() && createdAt <= dateRange[1].endOf('day').valueOf());
-        return matchesKeyword && matchesSource && matchesStatus && matchesBranchScope && matchesBranch && matchesDate;
+        return matchesSource && matchesCurrency && matchesBranchScope && matchesBranch && matchesDate;
       }),
-    [branchFilter, dateRange, isControlUser, keyword, scopedBranchId, sourceFilter, statusFilter, transactions],
+    [branchFilter, currencyFilter, dateRange, isControlUser, scopedBranchId, sourceFilter, transactions],
   );
 
   const dailyGroups = useMemo(() => {
@@ -652,9 +650,8 @@ export function TransactionsMainPage() {
   const clearFilters = () => {
     setBranchFilter('ALL');
     setSourceFilter('ALL');
-    setStatusFilter('ALL');
+    setCurrencyFilter('ALL');
     setDateRange(null);
-    setKeyword('');
   };
 
   return (
@@ -771,8 +768,14 @@ export function TransactionsMainPage() {
           styles={{ body: { padding: token.padding } }}
         >
           <Row gutter={[12, 12]} className="mb-4">
-            <Col xs={24} lg={6}>
-              <Input.Search allowClear placeholder="Tìm mã GD, khách hàng..." value={keyword} onChange={(event) => setKeyword(event.target.value)} />
+            <Col xs={24} sm={12} lg={6}>
+              <DatePicker.RangePicker
+                className="w-full"
+                format={DATE_INPUT_FORMAT}
+                placeholder={DATE_RANGE_PLACEHOLDERS}
+                value={dateRange}
+                onChange={(dates) => setDateRange(dates as [Dayjs | null, Dayjs | null] | null)}
+              />
             </Col>
             <Col xs={24} sm={12} lg={5}>
               <Select
@@ -794,19 +797,17 @@ export function TransactionsMainPage() {
             <Col xs={24} sm={12} lg={4}>
               <Select
                 className="w-full"
-                value={statusFilter}
-                onChange={(value: 'ALL' | TransactionStatus) => setStatusFilter(value)}
-                options={[{ value: 'ALL', label: 'Tất cả trạng thái' }, ...Object.entries(statusMeta).map(([value, meta]) => ({ value, label: meta.label }))]}
+                value={currencyFilter}
+                onChange={setCurrencyFilter}
+                options={[
+                  { value: 'ALL', label: 'Tất cả nhóm tiền' },
+                  { value: 'USD', label: 'Giá trị USD' },
+                  { value: 'VND', label: 'VND và ngoại tệ khác' },
+                ]}
               />
             </Col>
             <Col xs={24} lg={4}>
-              <DatePicker.RangePicker
-                className="w-full"
-                format={DATE_INPUT_FORMAT}
-                placeholder={DATE_RANGE_PLACEHOLDERS}
-                value={dateRange}
-                onChange={(dates) => setDateRange(dates as [Dayjs | null, Dayjs | null] | null)}
-              />
+              <Button className="w-full" icon={<ReloadOutlined />} onClick={clearFilters}>Xóa bộ lọc</Button>
             </Col>
           </Row>
           {isError ? <Alert
