@@ -2,7 +2,7 @@
 // Layer: Interface (HTTP)
 
 import {
-  Body, Controller, Get, Param, Patch, Post, UseGuards, Inject,
+  Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards, Inject,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '../guards/roles.guard';
@@ -20,6 +20,28 @@ export class BranchController {
   @Get()
   list() {
     return this.branchRepo.list();
+  }
+
+  @Get('trash')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  trash() {
+    return this.branchRepo.listInactive();
+  }
+
+  @Patch(':id/restore')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  restore(@Param('id', ParseUUIDPipe) id: string) {
+    return this.branchRepo.restore(id);
+  }
+
+  @Delete(':id')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  async deleteInactive(@Param('id', ParseUUIDPipe) id: string) {
+    await this.branchRepo.deleteInactive(id);
+    return { deleted: true };
   }
 
   @Post()

@@ -7,10 +7,11 @@
 //   user_roles : (user_id, role_id) → roles.code = UserRole
 // Repository map các bảng đó về domain User "phẳng" để phần còn lại của app không đổi.
 
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { IUserRepository } from '../../../domain/repositories/user.repository';
 import { User, UserRole } from '../../../domain/entities/user.entity';
+import { rethrowRecycleBinDeleteError } from '../recycle-bin';
 
 const INCLUDE = {
   employees: { include: { branches: true } },
@@ -91,6 +92,12 @@ export class PrismaUserRepository implements IUserRepository {
     if (!current) throw new Error('User không tồn tại');
 
     await this.prisma.$transaction(async (tx) => {
+      if (data.isActive === true) {
+        const branch = await tx.branch.findUnique({ where: { id: data.branchId ?? current.employees.branch_id } });
+        if (branch?.status !== 'ACTIVE') {
+          throw new BadRequestException('Hãy phục hồi chi nhánh trước khi phục hồi tài khoản người dùng');
+        }
+      }
       // Field thuộc bảng users
       if (data.password !== undefined || data.isActive !== undefined) {
         await tx.user.update({
@@ -134,6 +141,26 @@ export class PrismaUserRepository implements IUserRepository {
       where: { user_roles: { some: { roles: { code: 'ADMIN' } } } },
     });
     return count > 0;
+  }
+
+  async deleteInactive(id: string): Promise<void> {
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM users WHERE id = ${id}::uuid FOR UPDATE`;
+        const user = await tx.user.findUnique({ where: { id }, include: INCLUDE });
+        if (!user) throw new BadRequestException('Không tìm thấy tài khoản');
+        if (user.status !== 'INACTIVE' || user.user_roles.some((role) => role.roles.code === UserRole.ADMIN)) {
+          throw new BadRequestException('Chỉ được xóa tài khoản đã vô hiệu hóa, không phải Giám đốc');
+        }
+        if (user.last_login_at || await tx.auth_sessions.count({ where: { user_id: id } })) {
+          throw new BadRequestException('Tài khoản đã được sử dụng. Chỉ được giữ trong thùng rác hoặc phục hồi.');
+        }
+        await tx.user.delete({ where: { id } });
+        await tx.employees.delete({ where: { id: user.employee_id } });
+      });
+    } catch (error) {
+      rethrowRecycleBinDeleteError(error);
+    }
   }
 
   private async headOfficeBranchId(): Promise<string> {

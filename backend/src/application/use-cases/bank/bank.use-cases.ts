@@ -60,6 +60,14 @@ export class ManageBankAccountUseCase {
   async deactivate(id: string): Promise<BankAccount> {
     return this.bankRepo.deactivateAccount(id);
   }
+
+  restore(id: string): Promise<BankAccount> {
+    return this.bankRepo.restoreAccount(id);
+  }
+
+  deleteInactive(id: string): Promise<void> {
+    return this.bankRepo.deleteInactiveAccount(id);
+  }
 }
 
 @Injectable()

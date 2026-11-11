@@ -2,7 +2,7 @@
 // Layer: Interface (HTTP)
 
 import {
-  Controller, Post, Get, Patch, Body, Param,
+  Controller, Delete, Post, Get, Patch, Body, Param, ParseUUIDPipe,
   UseGuards, Request, HttpCode, HttpStatus, Inject, Query,
   BadRequestException, ConflictException, NotFoundException,
 } from '@nestjs/common';
@@ -133,6 +133,15 @@ export class UserController {
       ...(isActive !== undefined && { isActive: isActive === 'true' }),
     });
     return users.map(toUserResponse);
+  }
+
+  @Delete(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  async deleteInactiveUser(@Param('id', ParseUUIDPipe) id: string, @Request() req: any) {
+    if (id === req.user.id) throw new BadRequestException('Không thể xóa tài khoản đang đăng nhập');
+    await this.userRepo.deleteInactive(id);
+    return { deleted: true };
   }
 
   // POST /users — chỉ ADMIN

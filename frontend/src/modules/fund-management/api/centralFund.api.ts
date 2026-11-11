@@ -73,6 +73,7 @@ export interface CentralFundConversionDto {
 
 export interface FundMovementHistoryDto {
   id: string;
+  taskNo?: string;
   documentNo: string;
   kind: 'RECEIPT' | 'EXPENSE' | 'TRANSFER_IN' | 'TRANSFER_OUT';
   sourceType: 'CASH' | 'BANK' | 'FUND_TRANSFER';

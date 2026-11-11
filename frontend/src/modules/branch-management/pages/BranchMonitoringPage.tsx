@@ -27,6 +27,7 @@ import {
   YAxis,
 } from 'recharts';
 import { PageScaffold } from '@/shared/components/PageScaffold';
+import { EntityTrashButton } from '@/shared/components/EntityTrashButton';
 import { FundBalanceTable } from '@/shared/components/FundBalanceTable';
 import { OperationalOverviewCard } from '@/shared/components/OperationalOverviewCard';
 import { SectionCardTitle } from '@/shared/components/SectionCardTitle';
@@ -213,9 +214,11 @@ export function BranchMonitoringPage() {
       bannerContent={bannerContent}
       extra={(
         role === 'director' ? (
+          <><EntityTrashButton resource="branches" />
           <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateModalOpen(true)}>
             Thêm chi nhánh
           </Button>
+          </>
         ) : undefined
       )}
     >

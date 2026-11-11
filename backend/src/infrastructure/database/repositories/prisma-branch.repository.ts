@@ -11,6 +11,7 @@ import {
 } from '../../../domain/repositories/branch.repository';
 import { canonicalFundAccount } from '../../../domain/entities/fund-account';
 import { FOREIGN_CURRENCIES } from '../../../domain/entities/currency';
+import { rethrowRecycleBinDeleteError } from '../recycle-bin';
 
 const FUND_A_CURRENCIES = FOREIGN_CURRENCIES.filter((currency) => currency !== 'USD');
 
@@ -81,6 +82,43 @@ export class PrismaBranchRepository implements IBranchRepository {
         throw new ConflictException('Mã chi nhánh đã tồn tại');
       }
       throw error;
+    }
+  }
+
+  async listInactive(): Promise<BranchRef[]> {
+    const rows = await this.prisma.branch.findMany({
+      where: { status: 'INACTIVE' }, orderBy: { code: 'asc' },
+    });
+    return rows.map(toBranchRef);
+  }
+
+  async restore(id: string): Promise<BranchRef> {
+    const result = await this.prisma.branch.updateMany({
+      where: { id, status: 'INACTIVE' }, data: { status: 'ACTIVE' },
+    });
+    if (!result.count) throw new BadRequestException('Chi nhánh không tồn tại hoặc không nằm trong thùng rác');
+    return toBranchRef(await this.prisma.branch.findUniqueOrThrow({ where: { id } }));
+  }
+
+  async deleteInactive(id: string): Promise<void> {
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM branches WHERE id = ${id}::uuid FOR UPDATE`;
+        const branch = await tx.branch.findUnique({ where: { id } });
+        if (!branch) throw new NotFoundException('Không tìm thấy chi nhánh');
+        if (branch.type === 'HEAD_OFFICE' || branch.status !== 'INACTIVE') {
+          throw new BadRequestException('Chỉ được xóa chi nhánh thường đã vô hiệu hóa');
+        }
+        if (await tx.auth_sessions.count({ where: { branch_id: id } })) {
+          throw new BadRequestException('Chi nhánh đã có lịch sử đăng nhập. Chỉ được giữ trong thùng rác hoặc phục hồi.');
+        }
+        // Empty fund accounts are provisioned when a branch is created. Foreign
+        // keys reject their deletion if any ledger/count/transfer has used them.
+        await tx.fund_accounts.deleteMany({ where: { branch_id: id } });
+        await tx.branch.delete({ where: { id } });
+      });
+    } catch (error) {
+      rethrowRecycleBinDeleteError(error);
     }
   }
 

@@ -27,6 +27,7 @@ import type { ColumnsType } from 'antd/es/table';
 import axios from 'axios';
 import { useMemo, useState } from 'react';
 import { PageScaffold } from '@/shared/components/PageScaffold';
+import { EntityTrashButton } from '@/shared/components/EntityTrashButton';
 import { OperationalOverviewCard } from '@/shared/components/OperationalOverviewCard';
 import { formatDateTime } from '@/shared/utils/formatters';
 import type {
@@ -222,7 +223,7 @@ export function UsersPage() {
         { label: 'KTTH', value: String(stats.managers), icon: <BankOutlined /> },
         { label: 'Nhân viên', value: String(stats.staff), icon: <UserOutlined /> },
       ]} />}
-      extra={<Button type="primary" icon={<PlusOutlined />} onClick={openAccountModal}>Tạo tài khoản</Button>}
+      extra={<><EntityTrashButton resource="users" /><Button type="primary" icon={<PlusOutlined />} onClick={openAccountModal}>Tạo tài khoản</Button></>}
     >
       <Card className="mb-4">
         <Row gutter={[12, 12]}>

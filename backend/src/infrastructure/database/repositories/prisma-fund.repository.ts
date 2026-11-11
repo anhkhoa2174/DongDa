@@ -17,6 +17,7 @@ import { canonicalFundAccount } from '../../../domain/entities/fund-account';
 import { canonicalActiveFundAccount } from '../canonical-fund-account';
 import { NotificationService } from '../../notifications/notification.service';
 import { claimFinancialRequest, completeFinancialRequest } from '../financial-idempotency';
+import { bankHistoryDirection, fundHistoryTaskNo } from '../fund-history';
 
 const CURRENCY_NAMES: Partial<Record<CurrencyCode, string>> = {
   VND: 'Việt Nam đồng', USD: 'Đô la Mỹ', EUR: 'Euro', AUD: 'Đô la Úc', JPY: 'Yên Nhật',
@@ -648,9 +649,54 @@ export class PrismaFundRepository implements IFundRepository {
       }),
     ]);
 
+    // Batch responses contain the exact completed movement IDs. Do not infer
+    // batches from matching timestamps, amounts or user-supplied bank references.
+    const refundReference = (movement: typeof bankMovements[number]) => {
+      if (movement.movement_type === 'ADVANCE_SETTLE') return movement.bank_reference;
+      if (movement.movement_no.startsWith('ADV-SETTLE-SRC-')) return movement.bank_reference?.replace(/^SRC-/, '');
+      return undefined;
+    };
+    const advanceIds = [...new Set(bankMovements.map(refundReference).filter((id): id is string => Boolean(id)))];
+    const cashAdvanceNumbers = cashMovements
+      .filter((movement) => movement.movement_no.startsWith('ADV-SETTLE-CASH-'))
+      .map((movement) => movement.description?.match(/^Hoàn tạm ứng CK ((?:DT-)?BM-\d+-\d+)(?: - |$)/)?.[1])
+      .filter((number): number is string => Boolean(number));
+    const advances = advanceIds.length || cashAdvanceNumbers.length ? await this.prisma.bank_balance_movements.findMany({
+      where: { movement_type: 'ADVANCE_CK', OR: [{ id: { in: advanceIds } }, { movement_no: { in: cashAdvanceNumbers } }] },
+      select: { id: true, movement_no: true },
+    }) : [];
+    const refunds = advances.length ? await this.prisma.bank_balance_movements.findMany({
+      where: { movement_type: 'ADVANCE_SETTLE', bank_reference: { in: advances.map((advance) => advance.id) } },
+    }) : [];
+    const batches = refunds.length ? await this.prisma.financial_idempotency_keys.findMany({
+      where: {
+        scope: 'BANK_ADVANCE_SETTLE_BATCH',
+        OR: refunds.map((movement) => ({ response: { array_contains: [{ id: movement.id }] } })),
+      },
+      select: { id: true, response: true },
+    }) : [];
+    const batchByMovement = new Map<string, string>();
+    for (const batch of batches) {
+      if (!Array.isArray(batch.response)) continue;
+      for (const item of batch.response) {
+        if (item && typeof item === 'object' && 'id' in item && typeof item.id === 'string') {
+          batchByMovement.set(item.id, `HOAN-UNG-${batch.id}`);
+        }
+      }
+    }
+    const refundByAdvance = new Map(refunds
+      .filter((movement) => movement.movement_type === 'ADVANCE_SETTLE' && movement.bank_reference)
+      .map((movement) => [movement.bank_reference!, batchByMovement.get(movement.id) ?? movement.movement_no]));
+    const cashRefundTask = (description: string | null): string | undefined => {
+      const advance = advances.find((item) => description === `Hoàn tạm ứng CK ${item.movement_no}`
+        || description?.startsWith(`Hoàn tạm ứng CK ${item.movement_no} - `));
+      return advance ? refundByAdvance.get(advance.id) : undefined;
+    };
     const history: FundMovementHistoryItem[] = [
       ...cashMovements.map((movement) => ({
         id: movement.id,
+        taskNo: (movement.movement_no.startsWith('ADV-SETTLE-CASH-') ? cashRefundTask(movement.description) : undefined)
+          ?? fundHistoryTaskNo(movement.movement_no),
         documentNo: fundVoucherNo(movement.movement_no),
         kind: movement.movement_type === 'CASH_IN' ? 'RECEIPT' as const : 'EXPENSE' as const,
         sourceType: 'CASH' as const,
@@ -662,11 +708,13 @@ export class PrismaFundRepository implements IFundRepository {
         occurredAt: movement.posted_at ?? movement.created_at,
       })),
       ...bankMovements.map((movement) => {
-        const isIncoming = movement.movement_type === 'DEPOSIT' || movement.movement_type === 'TRANSFER_IN';
         return {
           id: movement.id,
+          taskNo: batchByMovement.get(movement.id)
+            ?? (refundReference(movement) ? refundByAdvance.get(refundReference(movement)!) : undefined)
+            ?? fundHistoryTaskNo(movement.movement_no),
           documentNo: fundVoucherNo(movement.movement_no),
-          kind: isIncoming ? 'RECEIPT' as const : 'EXPENSE' as const,
+          kind: bankHistoryDirection(movement),
           sourceType: 'BANK' as const,
           branchId: movement.branch_id,
           currencyCode: movement.currency_code as CurrencyCode,
@@ -680,6 +728,7 @@ export class PrismaFundRepository implements IFundRepository {
         const incoming = Boolean(filter?.branchId && transfer.destination_branch_id === filter.branchId);
         return transfer.fund_transfer_items.map((item) => ({
           id: item.id,
+          taskNo: transfer.transfer_no,
           documentNo: transfer.transfer_no,
           kind: incoming ? 'TRANSFER_IN' as const : 'TRANSFER_OUT' as const,
           sourceType: 'FUND_TRANSFER' as const,

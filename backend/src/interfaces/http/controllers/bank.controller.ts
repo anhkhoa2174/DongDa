@@ -11,7 +11,7 @@
 //   POST  /bank/advance-ck/:id/settle     KTTH/GĐ hoàn lại tạm ứng CK cuối ngày bằng tài khoản chính
 //   GET   /bank/advances                  danh sách tạm ứng CK (chưa hoàn / tất cả)
 
-import { Controller, Post, Get, Headers, Patch, Body, Param, Query, UseGuards, Request } from '@nestjs/common';
+import { Controller, Delete, Post, Get, Headers, Patch, Body, Param, ParseUUIDPipe, Query, UseGuards, Request } from '@nestjs/common';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { RolesGuard, Roles } from '../guards/roles.guard';
 import { UserRole } from '../../../domain/entities/user.entity';
@@ -59,11 +59,34 @@ export class BankController {
     return this.manageAccount.create(dto, actorOf(req));
   }
 
+  @Get('accounts/trash')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  async trash(@Request() req: any) {
+    const accounts = await this.listBank.accounts(actorOf(req), undefined, true);
+    return accounts.filter((account) => account.status === 'INACTIVE');
+  }
+
   @Patch('accounts/:id/deactivate')
   @UseGuards(RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.MANAGER)
   deactivateAccount(@Param('id') id: string) {
     return this.manageAccount.deactivate(id);
+  }
+
+  @Patch('accounts/:id/restore')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  restoreAccount(@Param('id', ParseUUIDPipe) id: string) {
+    return this.manageAccount.restore(id);
+  }
+
+  @Delete('accounts/:id')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  async deleteInactiveAccount(@Param('id', ParseUUIDPipe) id: string) {
+    await this.manageAccount.deleteInactive(id);
+    return { deleted: true };
   }
 
   @Get('movements')

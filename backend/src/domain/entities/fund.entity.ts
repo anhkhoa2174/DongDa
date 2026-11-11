@@ -129,6 +129,7 @@ export type FundMovementHistoryKind = 'RECEIPT' | 'EXPENSE' | 'TRANSFER_IN' | 'T
 
 export interface FundMovementHistoryItem {
   id: string;
+  taskNo: string;
   documentNo: string;
   kind: FundMovementHistoryKind;
   sourceType: 'CASH' | 'BANK' | 'FUND_TRANSFER';

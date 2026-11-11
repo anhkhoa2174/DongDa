@@ -10,7 +10,8 @@ export interface IUserRepository {
   findAll(filter?: { role?: UserRole; branchId?: string; isActive?: boolean }): Promise<User[]>;
   save(user: Omit<User, 'id' | 'createdAt' | 'updatedAt'>): Promise<User>;
   update(id: string, data: Partial<Pick<User, 'fullName' | 'email' | 'password' | 'isActive' | 'branchId' | 'role'>>): Promise<User>;
-  // Không xóa user — chỉ deactivate (audit trail)
+  // Used accounts remain available for audit; permanent deletion is limited to unused inactive accounts.
   deactivate(id: string): Promise<User>;
+  deleteInactive(id: string): Promise<void>;
   existsAdmin(): Promise<boolean>;
 }

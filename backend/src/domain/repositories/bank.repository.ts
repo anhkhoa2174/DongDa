@@ -87,6 +87,8 @@ export interface IBankRepository {
   findAccount(id: string): Promise<BankAccount | null>;
   createAccount(input: CreateBankAccountInput): Promise<BankAccount>;
   deactivateAccount(id: string): Promise<BankAccount>;
+  restoreAccount(id: string): Promise<BankAccount>;
+  deleteInactiveAccount(id: string): Promise<void>;
   listMovements(bankAccountId?: string, branchId?: string): Promise<BankMovement[]>;
   // Nạp/rút tiền mặt cập nhật cả quỹ; nhận/chuyển khoản chỉ cập nhật ngân hàng.
   createMovement(input: CreateBankMovementInput): Promise<BankMovement>;

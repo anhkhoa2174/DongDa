@@ -21,6 +21,7 @@ import dayjs from 'dayjs';
 import { useMemo, useState, type Key } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PageScaffold } from '@/shared/components/PageScaffold';
+import { EntityTrashButton } from '@/shared/components/EntityTrashButton';
 import { OperationalOverviewCard } from '@/shared/components/OperationalOverviewCard';
 import { formatBankAccountLabel, formatUsd, formatVnd } from '@/shared/utils/formatters';
 import { getApiErrorMessage } from '@/shared/utils/errors';
@@ -246,7 +247,7 @@ export function BankAccountsPage() {
         : 'Mỗi chi nhánh có tài khoản ngân hàng riêng. Theo dõi số dư, ghi nhận chuyển khoản/nộp/rút và tiền WU/MG về.'}
       moduleName="bank-management"
       extra={canManage ? (
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>Thêm tài khoản</Button>
+        <><EntityTrashButton resource="bank-accounts" /><Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>Thêm tài khoản</Button></>
       ) : undefined}
       bannerContent={(
         <>

@@ -15,6 +15,7 @@ import { canonicalActiveFundAccount } from '../canonical-fund-account';
 import { allocateDebtSettlement } from './debt-settlement-allocation';
 import { NotificationService } from '../../notifications/notification.service';
 import { claimFinancialRequest, completeFinancialRequest } from '../financial-idempotency';
+import { rethrowRecycleBinDeleteError } from '../recycle-bin';
 
 const INCREASE_TYPES = ['EXPECTED_DEBT', 'ACTUAL_DEBT'];
 
@@ -123,6 +124,37 @@ export class PrismaBankRepository implements IBankRepository {
       });
     });
     return (await this.findAccount(id))!;
+  }
+
+  async restoreAccount(id: string): Promise<BankAccount> {
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockBankAccount(tx, id);
+      const account = await tx.bank_accounts.findUnique({ where: { id } });
+      if (!account) throw new NotFoundException('Không tìm thấy tài khoản ngân hàng');
+      if (account.status !== 'INACTIVE') throw new BadRequestException('Tài khoản không nằm trong thùng rác');
+      const branch = await tx.branch.findUnique({ where: { id: account.branch_id } });
+      if (branch?.status !== 'ACTIVE') throw new BadRequestException('Hãy phục hồi chi nhánh trước khi phục hồi tài khoản ngân hàng');
+      const bank = await tx.banks.findUnique({ where: { id: account.bank_id } });
+      if (bank?.status !== 'ACTIVE') throw new BadRequestException('Ngân hàng đang ngưng hoạt động');
+      await tx.bank_accounts.update({ where: { id }, data: { status: 'ACTIVE', updated_at: new Date() } });
+    });
+    return (await this.findAccount(id))!;
+  }
+
+  async deleteInactiveAccount(id: string): Promise<void> {
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await this.lockBankAccount(tx, id);
+        const account = await tx.bank_accounts.findUnique({ where: { id } });
+        if (!account) throw new NotFoundException('Không tìm thấy tài khoản ngân hàng');
+        if (account.status !== 'INACTIVE' || Number(account.current_balance) !== 0 || Number(account.available_balance) !== 0) {
+          throw new BadRequestException('Chỉ được xóa tài khoản ngân hàng đã vô hiệu hóa và có số dư bằng 0');
+        }
+        await tx.bank_accounts.delete({ where: { id } });
+      });
+    } catch (error) {
+      rethrowRecycleBinDeleteError(error);
+    }
   }
 
   // Nạp/rút tiền mặt cập nhật đồng thời quỹ; nhận/chuyển khoản chỉ cập nhật ngân hàng.
