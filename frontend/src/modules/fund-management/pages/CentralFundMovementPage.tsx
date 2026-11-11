@@ -106,7 +106,7 @@ export function CentralFundMovementPage({ direction, scope = 'central' }: Props)
     const item = watchedItems[index];
     if (!item?.currencyCode) return null;
     if (sourceType === 'CASH') return cashBalanceByCurrency[item.currencyCode] ?? 0;
-    return bankAccounts.find((account) => account.id === item.bankAccountId)?.currentBalance ?? null;
+    return null;
   };
 
   const changeSource = (value: string | number) => {
@@ -263,7 +263,7 @@ export function CentralFundMovementPage({ direction, scope = 'central' }: Props)
                                 name={[field.name, 'amount']}
                                 label="Số tiền"
                                 className="mb-0"
-                                extra={!isReceipt && currency
+                                extra={sourceType === 'CASH' && !isReceipt && currency
                                   ? `Số dư khả dụng: ${balance === null ? 'Chọn tài khoản' : formatCurrency(balance, currency)}`
                                   : undefined}
                                 rules={[{ required: true, message: 'Nhập số tiền' }]}

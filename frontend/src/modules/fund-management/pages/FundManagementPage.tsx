@@ -354,9 +354,9 @@ export function CentralFundPage() {
                 icon: <MoneyCollectOutlined />,
               },
               {
-                label: 'Số dư ngân hàng',
-                usd: formatUsd(summary?.bankUsd ?? 0),
-                vnd: formatVnd(summary?.bankVnd ?? 0),
+                label: 'Ngân hàng',
+                usd: <Button type="link" onClick={() => navigate('/bank-management/accounts')}>Xem tài khoản</Button>,
+                vnd: null,
                 icon: <BankOutlined />,
               },
               {
@@ -378,7 +378,7 @@ export function CentralFundPage() {
                   <div className="central-fund-kpi__label">{item.label}</div>
                   <div className="central-fund-kpi__values">
                     <strong>{item.usd}</strong>
-                    <strong>{item.vnd}</strong>
+                    {item.vnd && <strong>{item.vnd}</strong>}
                   </div>
                 </div>
               </div>
@@ -414,7 +414,6 @@ export function CentralFundPage() {
               extra={<Button type="link" onClick={() => navigate('/bank-management/accounts')}>Xem tài khoản</Button>}
               className="central-fund-detail w-full"
             >
-              <FundBreakdownRow label="Số dư ngân hàng" value={formatVnd(summary?.bankValueVnd ?? 0)} />
               <FundBreakdownRow label="Công nợ VND" value={formatVnd(summary?.debtVnd ?? 0)} />
               <FundBreakdownRow
                 label="Công nợ USD quy đổi"

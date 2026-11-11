@@ -402,7 +402,6 @@ export function CompanyDashboardPage() {
         subBalances={[
           { label: 'VND tiền mặt', value: formatVnd(overview?.cashVnd ?? 0) },
           { label: 'USD tiền mặt', value: formatUsd(overview?.cashUsd ?? 0) },
-          { label: 'Ngân hàng quy đổi', value: formatVnd(overview?.bankValueVnd ?? 0) },
           { label: 'Công nợ quy đổi', value: formatVnd(overview?.debtValueVnd ?? 0) },
         ]}
         actions={[

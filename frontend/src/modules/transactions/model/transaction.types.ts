@@ -26,6 +26,8 @@ export type AggregatedTransaction = {
   amountLabel: string;
   valueDetail?: string;
   vndAmount: number;
+  summaryCurrency: 'USD' | 'VND';
+  summaryAmount: number;
   debtLabel?: string;
   branch: string;
   branchId: string;

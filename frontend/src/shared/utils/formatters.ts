@@ -179,18 +179,12 @@ export function formatCurrency(
 type BankAccountLabelValue = {
   bankCode: string;
   accountName?: string | null;
-  accountNo: string;
-  currentBalance: number;
-  currencyCode?: string | null;
 };
 
-/** Standard label used by every bank-account selector. */
+/** Keep account selectors concise; balances are displayed on bank pages. */
 export function formatBankAccountLabel(account: BankAccountLabelValue) {
   const accountName = account.accountName?.trim() || 'Không tên';
-  return `${account.bankCode} - ${accountName} - ${account.accountNo} - ${formatCurrency(
-    account.currentBalance,
-    account.currencyCode || 'VND',
-  )}`;
+  return `${account.bankCode.trim()}-${accountName}`;
 }
 
 export function formatNumber(value: NullableNumber, maximumFractionDigits = 2) {

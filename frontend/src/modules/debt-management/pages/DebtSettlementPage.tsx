@@ -6,9 +6,12 @@ import {
   Card,
   Col,
   DatePicker,
+  Descriptions,
+  Flex,
   Form,
   Input,
   InputNumber,
+  List,
   Modal,
   Row,
   Segmented,
@@ -17,6 +20,7 @@ import {
   Table,
   Tag,
   Typography,
+  theme,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -25,6 +29,8 @@ import {
 import { PageScaffold } from '@/shared/components/PageScaffold';
 import { DATE_INPUT_FORMAT, DATE_RANGE_PLACEHOLDERS } from '@/shared/utils/datePicker';
 import { OperationalOverviewCard } from '@/shared/components/OperationalOverviewCard';
+import { DailySummaryCard } from '@/shared/components/DailySummaryCard';
+import { DailySummaryModal } from '@/shared/components/DailySummaryModal';
 import { useAuthStore } from '@/modules/auth/model/auth.store';
 import { hasPermission } from '@/modules/auth/model/permissions';
 import {
@@ -86,10 +92,12 @@ const DEFAULT_SETTLEMENT_DESCRIPTION = 'Đã nhận thanh khoản từ Ngân hà
 
 export function DebtSettlementPage() {
   const { message } = App.useApp();
+  const { token } = theme.useToken();
   const role = useAuthStore((state) => state.user?.role);
   const canSettle = hasPermission(role, 'debt.settle');
   const [query, setQuery] = useState<ListDebtsParams>({});
   const [keyword, setKeyword] = useState('');
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [settlementCurrency, setSettlementCurrency] = useState<'USD' | 'VND' | null>(null);
   const [settleGroup, setSettleGroup] = useState<DebtSettlementGroup | null>(null);
   const [movementTarget, setMovementTarget] = useState<DebtAccountSummaryDto | null>(null);
@@ -115,7 +123,7 @@ export function DebtSettlementPage() {
   const [filterForm] = Form.useForm();
 
   const hasQuery = Object.values(query).some((value) => value !== undefined && value !== '');
-  const { data: debts = [], isLoading } = useDebts(hasQuery ? query : undefined);
+  const { data: debts = [], isLoading, isError, refetch } = useDebts(hasQuery ? query : undefined);
   const { data: allDebts = [] } = useDebts();
   const { data: branches = [] } = useBranches();
   const { data: movements = [], isLoading: isLoadingMovements } = useDebtMovements(movementTarget?.id ?? null);
@@ -155,6 +163,34 @@ export function DebtSettlementPage() {
       return !normalizedKeyword || searchableText.includes(normalizedKeyword);
     });
   }, [branchById, debts, keyword]);
+  const dailyGroups = useMemo(() => {
+    const groups = new Map<string, DebtAccountSummaryDto[]>();
+    for (const debt of visibleDebts) {
+      const day = debt.businessDate.slice(0, 10);
+      const accounts = groups.get(day) ?? [];
+      accounts.push(debt);
+      groups.set(day, accounts);
+    }
+    return [...groups.entries()]
+      .sort(([first], [second]) => second.localeCompare(first))
+      .map(([day, accounts]) => ({
+        day,
+        accounts,
+        branchCount: new Set(accounts.map((account) => account.branchId)).size,
+        pending: accounts.filter((account) => account.status === 'PENDING').length,
+        reconciled: accounts.filter((account) => account.status === 'RECONCILED').length,
+        settled: accounts.filter((account) => account.status === 'SETTLED').length,
+        cancelled: accounts.filter((account) => account.status === 'CANCELLED').length,
+        currencies: ['USD', 'VND'].map((currency) => ({
+          currency,
+          total: accounts.filter((account) => account.currencyCode === currency)
+            .reduce((sum, account) => sum + account.totalDebt, 0),
+          outstanding: accounts.filter((account) => account.currencyCode === currency)
+            .reduce((sum, account) => sum + account.outstanding, 0),
+        })),
+      }));
+  }, [visibleDebts]);
+  const selectedDayDebts = dailyGroups.find((group) => group.day === selectedDay)?.accounts ?? [];
   const totals = useMemo(() => ({
     pending: allDebts.filter((debt) => debt.status === 'PENDING').length,
     reconciled: allDebts.filter((debt) => debt.status === 'RECONCILED').length,
@@ -175,7 +211,7 @@ export function DebtSettlementPage() {
 
   useEffect(() => {
     setSelectedDebtIds([]);
-  }, [keyword, query]);
+  }, [keyword, query, selectedDay]);
 
   const openSettlement = (group: DebtSettlementGroup) => {
     const bankIds = [...new Set(group.accounts.map((account) => account.settlementBankAccountId).filter((id): id is string => Boolean(id)))];
@@ -199,7 +235,9 @@ export function DebtSettlementPage() {
   };
 
   const openSelectedSettlement = () => {
-    const accounts = allDebts.filter((debt) => selectedDebtIds.includes(debt.id));
+    const accounts = selectedDayDebts.filter((debt) => (
+      selectedDebtIds.includes(debt.id) && debt.status === 'RECONCILED' && debt.outstanding > 0
+    ));
     if (accounts.length === 0) {
       message.warning('Chọn ít nhất một công nợ đã đối chiếu');
       return;
@@ -242,13 +280,6 @@ export function DebtSettlementPage() {
   };
 
   const columns: ColumnsType<DebtAccountSummaryDto> = [
-    {
-      title: 'Ngày công nợ',
-      dataIndex: 'businessDate',
-      fixed: 'left',
-      width: 125,
-      render: toDateLabel,
-    },
     {
       title: 'Đối tác',
       dataIndex: 'providerCode',
@@ -354,9 +385,10 @@ export function DebtSettlementPage() {
         />
 
         <Card
-          title={<div><Typography.Text strong>Danh sách công nợ theo giao dịch</Typography.Text><div className="text-xs font-normal text-slate-500">Lọc và chọn các khoản đã đối chiếu để thanh toán toàn bộ</div></div>}
-          extra={<Space><Tag>{visibleDebts.length} / {debts.length} khoản</Tag>{canSettle && <Button type="primary" icon={<PayCircleOutlined />} disabled={selectedDebtIds.length === 0} onClick={openSelectedSettlement}>Thanh toán đã chọn ({selectedDebtIds.length})</Button>}</Space>}
-          classNames={{ body: 'pt-4!' }}
+          title="Công nợ theo ngày"
+          extra={<Tag>{dailyGroups.length} ngày · {visibleDebts.length} khoản</Tag>}
+          style={{ background: token.colorFillAlter, borderColor: token.colorBorderSecondary, borderRadius: token.borderRadiusLG, boxShadow: token.boxShadowTertiary }}
+          styles={{ body: { padding: token.padding } }}
         >
           <Form form={filterForm} initialValues={{ status: 'ALL' }} className="mb-4">
             <Row gutter={[8, 8]}>
@@ -458,23 +490,81 @@ export function DebtSettlementPage() {
             </Row>
           </Form>
 
-          <Table<DebtAccountSummaryDto>
-            rowKey="id"
-            loading={isLoading}
-            columns={columns}
-            dataSource={visibleDebts}
-            rowSelection={canSettle ? {
-              selectedRowKeys: selectedDebtIds,
-              onChange: setSelectedDebtIds,
-              getCheckboxProps: (record) => ({ disabled: record.status !== 'RECONCILED' || record.outstanding <= 0 }),
-            } : undefined}
-            scroll={{ x: 1050 }}
-            pagination={{ pageSize: 10, showSizeChanger: true, showTotal: (total) => `${total} khoản công nợ` }}
-          />
+          {isError ? (
+            <Alert type="error" showIcon message="Không tải được danh sách công nợ" action={<Button onClick={() => void refetch()}>Thử lại</Button>} />
+          ) : (
+            <List
+              loading={isLoading}
+              split={false}
+              dataSource={dailyGroups}
+              locale={{ emptyText: 'Không có công nợ trong phạm vi đã chọn' }}
+              pagination={{ pageSize: 12, hideOnSinglePage: true, showTotal: (total) => `${total} ngày công nợ` }}
+              renderItem={(group) => (
+                <List.Item key={group.day} style={{ display: 'block', padding: `${token.paddingXS}px 0` }}>
+                  <DailySummaryCard
+                    date={toDateLabel(group.day)}
+                    count={group.accounts.length}
+                    metrics={[
+                      { label: 'Chi nhánh', value: group.branchCount },
+                      ...group.currencies.map(({ currency, total, outstanding }) => ({
+                        label: `Phát sinh ${currency}`,
+                        value: <Flex vertical gap={token.marginXXS}>
+                          <span>{formatCurrency(total, currency)}</span>
+                          <Typography.Text type={outstanding > 0 ? 'danger' : 'secondary'} style={{ fontSize: token.fontSizeSM }}>Còn lại {formatCurrency(outstanding, currency)}</Typography.Text>
+                        </Flex>,
+                      })),
+                    ]}
+                    status={<>
+                        {group.pending > 0 && <Tag color="gold">Chờ đối chiếu {group.pending}</Tag>}
+                        {group.reconciled > 0 && <Tag color="blue">Đã đối chiếu {group.reconciled}</Tag>}
+                        {group.settled > 0 && <Tag color="green">Đã thanh toán {group.settled}</Tag>}
+                        {group.cancelled > 0 && <Tag>Đã hủy {group.cancelled}</Tag>}
+                    </>}
+                    onClick={() => setSelectedDay(group.day)}
+                  />
+                </List.Item>
+              )}
+            />
+          )}
         </Card>
       </Space>
 
+      <DailySummaryModal<DebtAccountSummaryDto>
+        key={selectedDay ?? 'closed'}
+        open={selectedDay !== null}
+        title={selectedDay ? `Công nợ ngày ${toDateLabel(selectedDay)}` : 'Công nợ'}
+        onClose={() => setSelectedDay(null)}
+        onSearchChange={() => setSelectedDebtIds([])}
+        getSearchText={(record) => [record.name, record.providerCode, record.currencyCode, branchById.get(record.branchId)].join(' ')}
+        extra={canSettle && <Button type="primary" icon={<PayCircleOutlined />} disabled={selectedDebtIds.length === 0} onClick={openSelectedSettlement}>Thanh toán đã chọn ({selectedDebtIds.length})</Button>}
+        tableProps={{
+          rowKey: 'id', loading: isLoading, dataSource: selectedDayDebts,
+          columns: columns.map((column) => {
+            if (!('dataIndex' in column)) return column;
+            const options = column.dataIndex === 'status'
+              ? Object.entries(STATUS).map(([value, meta]) => ({ value, text: meta.label }))
+              : column.dataIndex === 'providerCode' ? ['WU', 'MG'].map((value) => ({ value, text: value }))
+                : column.dataIndex === 'currencyCode' ? ['USD', 'VND'].map((value) => ({ value, text: value }))
+                  : column.dataIndex === 'branchId' ? branches.map((branch) => ({ value: branch.id, text: branch.name }))
+                    : undefined;
+            if (!options) return column;
+            const field = column.dataIndex as keyof DebtAccountSummaryDto;
+            return { ...column, filters: options, onFilter: (value: React.Key | boolean, record: DebtAccountSummaryDto) => record[field] === value };
+          }),
+          rowSelection: canSettle ? {
+            selectedRowKeys: selectedDebtIds, onChange: setSelectedDebtIds,
+            getCheckboxProps: (record) => ({ disabled: record.status !== 'RECONCILED' || record.outstanding <= 0 }),
+          } : undefined,
+          onChange: (_pagination, _filters, _sorter, extra) => { if (extra.action === 'filter') setSelectedDebtIds([]); },
+          expandable: { expandedRowRender: (record) => <Descriptions size="small" column={{ xs: 1, sm: 2 }} items={[
+            { key: 'name', label: 'Công nợ', children: record.name },
+            { key: 'transaction', label: 'Mã giao dịch', children: record.transactionId ?? '-' },
+          ]} /> },
+        }}
+      />
+
       <Modal
+        zIndex={1100}
         title={`Giải quyết công nợ ${settlementCurrency ?? ''}`}
         open={!!settlementCurrency}
         onCancel={closeSettlement}
@@ -588,6 +678,7 @@ export function DebtSettlementPage() {
 
       <Modal
         title={`Duyệt công nợ - ${approveTarget?.name ?? ''}`}
+        zIndex={1100}
         open={!!approveTarget}
         okText="Duyệt"
         cancelText="Hủy"
@@ -625,6 +716,7 @@ export function DebtSettlementPage() {
 
       <Modal
         title={`Lịch sử biến động - ${movementTarget?.name ?? ''}`}
+        zIndex={1100}
         open={!!movementTarget}
         onCancel={() => setMovementTarget(null)}
         footer={null}

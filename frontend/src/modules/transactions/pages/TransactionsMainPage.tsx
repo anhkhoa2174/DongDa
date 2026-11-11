@@ -18,8 +18,10 @@ import {
   Card,
   Col,
   DatePicker,
+  Descriptions,
   Form,
   Input,
+  List,
   Modal,
   Row,
   Select,
@@ -28,14 +30,17 @@ import {
   Table,
   Tag,
   Typography,
+  theme,
 } from 'antd';
 import { DATE_INPUT_FORMAT, DATE_RANGE_PLACEHOLDERS } from '@/shared/utils/datePicker';
 import type { ColumnsType } from 'antd/es/table';
-import type { Dayjs } from 'dayjs';
+import dayjs, { type Dayjs } from 'dayjs';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageScaffold } from '@/shared/components/PageScaffold';
+import { DailySummaryCard } from '@/shared/components/DailySummaryCard';
+import { DailySummaryModal } from '@/shared/components/DailySummaryModal';
 import { getApiErrorMessage } from '@/shared/utils/errors';
 import {
   formatDateTime,
@@ -56,6 +61,7 @@ import type { TransactionAdjustmentRequest } from '../api/transactionAdmin.api';
 import { useTransactionShift } from '../hooks/useTransactionShift';
 import { getTransactionAccess } from '../model/transactionAccess';
 import type { AggregatedTransaction, TransactionSource, TransactionStatus } from '../model/transaction.types';
+import { summarizeTransactions } from '../model/transactionSummary';
 
 const sourceMeta: Record<TransactionSource, { label: string; color: string }> = {
   WU: { label: 'Western Union', color: 'blue' },
@@ -114,6 +120,8 @@ type ReviewValues = { reason: string };
 
 export function TransactionsMainPage() {
   const { message } = App.useApp();
+  const { token } = theme.useToken();
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
@@ -123,10 +131,10 @@ export function TransactionsMainPage() {
   const { data: branches = [] } = useBranches();
   const isControlUser = role === 'director' || role === 'accountant';
   const scopedBranchId = isControlUser ? undefined : user?.branchId;
-  const { data: wuTransactions = [], isLoading: isWuLoading } = useWuTransactions(scopedBranchId);
-  const { data: mgTransactions = [], isLoading: isMgLoading } = useMgTransactions(scopedBranchId);
-  const { data: fxTransactions = [], isLoading: isFxLoading } = useFxTransactions(scopedBranchId);
-  const { data: domesticTransfers = [], isLoading: isDomesticLoading } = useQuery({
+  const { data: wuTransactions = [], isLoading: isWuLoading, isError: isWuError, refetch: refetchWu } = useWuTransactions(scopedBranchId);
+  const { data: mgTransactions = [], isLoading: isMgLoading, isError: isMgError, refetch: refetchMg } = useMgTransactions(scopedBranchId);
+  const { data: fxTransactions = [], isLoading: isFxLoading, isError: isFxError, refetch: refetchFx } = useFxTransactions(scopedBranchId);
+  const { data: domesticTransfers = [], isLoading: isDomesticLoading, isError: isDomesticError, refetch: refetchDomestic } = useQuery({
     queryKey: ['domestic-transfers', scopedBranchId ?? 'all'],
     queryFn: () => domesticTransferApi.list(scopedBranchId),
   });
@@ -144,6 +152,7 @@ export function TransactionsMainPage() {
   const [deactivateForm] = Form.useForm<DeactivateValues>();
   const [reviewForm] = Form.useForm<ReviewValues>();
   const isLoading = isWuLoading || isMgLoading || isFxLoading || isDomesticLoading;
+  const isError = isWuError || isMgError || isFxError || isDomesticError;
   const canControlTransactions = isControlUser || isUiTestMode;
   const canRequestAdjustment = canControlTransactions || role === 'branch';
   const { data: adjustmentRequests = [], isLoading: isAdjustmentLoading } = useQuery({
@@ -238,6 +247,8 @@ export function TransactionsMainPage() {
         amountLabel: formatCustomerPayout(transaction.receivedUsd, transaction.receivedVnd),
         valueDetail: formatAppliedRate(transaction.appliedRate),
         vndAmount: transaction.transactionValueVnd,
+        summaryCurrency: transaction.paidCurrency,
+        summaryAmount: transaction.paidCurrency === 'USD' ? transaction.wuUsdAmount : transaction.wuVndAmount,
         debtLabel: transaction.paidCurrency === 'USD'
           ? formatUsd(transaction.wuUsdAmount)
           : formatVnd(transaction.wuVndAmount),
@@ -268,6 +279,8 @@ export function TransactionsMainPage() {
         amountLabel: formatCustomerPayout(transaction.receivedUsd, transaction.receivedVnd),
         valueDetail: formatAppliedRate(transaction.appliedRate),
         vndAmount: transaction.transactionValueVnd,
+        summaryCurrency: transaction.paidCurrency,
+        summaryAmount: transaction.paidCurrency === 'USD' ? transaction.mgUsdAmount : transaction.mgVndAmount,
         debtLabel: transaction.paidCurrency === 'USD'
           ? formatUsd(transaction.mgUsdAmount)
           : formatVnd(transaction.mgVndAmount),
@@ -299,6 +312,8 @@ export function TransactionsMainPage() {
           : formatCurrency(transaction.fxAmount, transaction.fxCurrency),
         valueDetail: formatAppliedRate(transaction.rate, transaction.fxCurrency),
         vndAmount: transaction.vndAmount,
+        summaryCurrency: transaction.fxCurrency === 'USD' ? 'USD' as const : 'VND' as const,
+        summaryAmount: transaction.fxCurrency === 'USD' ? transaction.fxAmount : transaction.vndAmount,
         debtLabel: undefined,
         branchId,
         branch: branchNameById.get(branchId) ?? branchId,
@@ -326,6 +341,8 @@ export function TransactionsMainPage() {
             ? `Tiền mặt vào ${formatVnd(transaction.cashAmount)}`
             : `Tiền mặt ra ${formatVnd(transaction.cashAmount)}`,
           vndAmount: transaction.transactionValueVnd,
+          summaryCurrency: 'VND' as const,
+          summaryAmount: transaction.transactionValueVnd,
           debtLabel: undefined,
           branchId,
           branch: branchNameById.get(branchId) ?? branchId,
@@ -404,6 +421,22 @@ export function TransactionsMainPage() {
       }),
     [branchFilter, dateRange, isControlUser, keyword, scopedBranchId, sourceFilter, statusFilter, transactions],
   );
+
+  const dailyGroups = useMemo(() => {
+    const groups = new Map<string, AggregatedTransaction[]>();
+    for (const transaction of filteredTransactions) {
+      // Use the same local calendar date as the existing transaction date filter.
+      const day = dayjs(transaction.createdAtRaw).format('YYYY-MM-DD');
+      const records = groups.get(day) ?? [];
+      records.push(transaction);
+      groups.set(day, records);
+    }
+    return [...groups.entries()].sort(([first], [second]) => second.localeCompare(first)).map(([day, records]) => ({
+      day, records,
+      summary: summarizeTransactions(records),
+    }));
+  }, [filteredTransactions]);
+  const selectedDayTransactions = dailyGroups.find((group) => group.day === selectedDay)?.records ?? [];
 
   const columns: ColumnsType<AggregatedTransaction> = [
     {
@@ -611,9 +644,7 @@ export function TransactionsMainPage() {
     ? transactions.filter((transaction) => transaction.shiftCode === activeShiftCode)
     : transactions;
   const summaryTransactions = isControlUser ? filteredTransactions : shiftTransactions;
-  const summaryTotalVnd = summaryTransactions.reduce((sum, transaction) => sum + transaction.vndAmount, 0);
-  const completedCount = summaryTransactions.filter((transaction) => transaction.status === 'COMPLETED').length;
-  const internationalCount = summaryTransactions.filter((transaction) => ['WU', 'MG'].includes(transaction.source)).length;
+  const transactionSummary = summarizeTransactions(summaryTransactions);
   const openedAt = currentShift?.openedAt ? formatDateTime(currentShift.openedAt) : 'Chưa mở ca';
   const selectedPeriodLabel = dateRange?.[0] && dateRange?.[1]
     ? `${dateRange[0].format('DD/MM/YYYY')} - ${dateRange[1].format('DD/MM/YYYY')}`
@@ -693,10 +724,18 @@ export function TransactionsMainPage() {
             <div className="border-b border-slate-200 p-5 xl:border-r xl:border-b-0">
               <Typography.Text type="secondary" className="mb-4 block text-xs! font-semibold! uppercase">{isControlUser ? 'Thống kê theo bộ lọc' : 'Thống kê trong ca'}</Typography.Text>
               <Row gutter={[12, 12]}>
-                <Col xs={12} md={6} xl={12}><Statistic title="Tổng GD" value={summaryTransactions.length} /></Col>
-                <Col xs={12} md={6} xl={12}><Statistic title="Hoàn tất" value={completedCount} /></Col>
-                <Col xs={12} md={6} xl={12}><Statistic title="WU / MG" value={internationalCount} /></Col>
-                <Col xs={12} md={6} xl={12}><Statistic title="Quy đổi" value={summaryTotalVnd} formatter={(value) => formatVnd(Number(value))} /></Col>
+                <Col xs={12} md={6} xl={12}><Statistic title="Tổng số giao dịch" value={transactionSummary.count} /></Col>
+                <Col xs={12} md={6} xl={12}>
+                  <Typography.Text type="secondary">Số lượng theo loại</Typography.Text>
+                  <Space wrap size={[token.marginXS, token.marginXXS]}>
+                    <Tag>WU: {transactionSummary.counts.WU}</Tag>
+                    <Tag>MG: {transactionSummary.counts.MG}</Tag>
+                    <Tag>Ngoại tệ: {transactionSummary.counts.FX}</Tag>
+                    <Tag>Chuyển tiền: {transactionSummary.counts.DOMESTIC}</Tag>
+                  </Space>
+                </Col>
+                <Col xs={12} md={6} xl={12}><Statistic title="Giá trị USD" value={transactionSummary.usd} formatter={(value) => formatUsd(Number(value))} /></Col>
+                <Col xs={12} md={6} xl={12}><Statistic title="Giá trị VND" value={transactionSummary.vnd} formatter={(value) => formatVnd(Number(value))} /></Col>
               </Row>
             </div>
 
@@ -725,7 +764,12 @@ export function TransactionsMainPage() {
           </div>
         </Card>
 
-        <Card className="polished-card">
+        <Card
+          title="Giao dịch theo ngày"
+          extra={<Tag>{dailyGroups.length} ngày · {filteredTransactions.length} giao dịch</Tag>}
+          style={{ background: token.colorFillAlter, borderColor: token.colorBorderSecondary, borderRadius: token.borderRadiusLG, boxShadow: token.boxShadowTertiary }}
+          styles={{ body: { padding: token.padding } }}
+        >
           <Row gutter={[12, 12]} className="mb-4">
             <Col xs={24} lg={6}>
               <Input.Search allowClear placeholder="Tìm mã GD, khách hàng..." value={keyword} onChange={(event) => setKeyword(event.target.value)} />
@@ -765,18 +809,76 @@ export function TransactionsMainPage() {
               />
             </Col>
           </Row>
-          <Table
-            rowKey="key"
-            columns={columns}
-            dataSource={filteredTransactions}
+          {isError ? <Alert
+            type="error" showIcon message="Không tải được đầy đủ danh sách giao dịch"
+            action={<Button onClick={() => void Promise.all([refetchWu(), refetchMg(), refetchFx(), refetchDomestic()])}>Thử lại</Button>}
+          /> : <List
             loading={isLoading}
-            scroll={{ x: 1200 }}
-            pagination={{ pageSize: 10 }}
-          />
+            split={false}
+            dataSource={dailyGroups}
+            locale={{ emptyText: 'Không có giao dịch trong phạm vi đã chọn' }}
+            pagination={{ defaultPageSize: 10, hideOnSinglePage: true, showTotal: (total) => `${total} ngày giao dịch` }}
+            renderItem={(group) => <List.Item key={group.day} style={{ display: 'block', padding: `${token.paddingXS}px 0` }}>
+              <DailySummaryCard
+                date={dayjs(group.day).format('DD/MM/YYYY')}
+                count={group.records.length}
+                countLabel="giao dịch"
+                metrics={[
+                  { label: 'Số lượng theo loại', value: <Space wrap size={[token.marginXS, token.marginXXS]}>
+                    <Tag>WU: {group.summary.counts.WU}</Tag>
+                    <Tag>MG: {group.summary.counts.MG}</Tag>
+                    <Tag>Ngoại tệ: {group.summary.counts.FX}</Tag>
+                    <Tag>Chuyển tiền: {group.summary.counts.DOMESTIC}</Tag>
+                  </Space> },
+                  { label: 'Giá trị USD', value: formatUsd(group.summary.usd) },
+                  { label: 'Giá trị VND', value: formatVnd(group.summary.vnd) },
+                ]}
+                onClick={() => setSelectedDay(group.day)}
+              />
+            </List.Item>}
+          />}
         </Card>
       </div>
 
+      <DailySummaryModal<AggregatedTransaction>
+        key={selectedDay ?? 'closed'}
+        open={selectedDay !== null}
+        title={selectedDay ? `Giao dịch ngày ${dayjs(selectedDay).format('DD/MM/YYYY')}` : 'Giao dịch'}
+        onClose={() => setSelectedDay(null)}
+        getSearchText={(record) => [record.code, record.customerName, record.customerReference, record.source, record.branch, record.shiftCode].join(' ')}
+        tableProps={{
+          rowKey: 'key', dataSource: selectedDayTransactions, loading: isLoading, scroll: { x: 1200 },
+          columns: columns.map((column) => {
+            if (column.key === 'transaction') return {
+              ...column,
+              filters: Object.entries(sourceMeta).map(([value, meta]) => ({ value, text: meta.label })),
+              onFilter: (value: React.Key | boolean, record: AggregatedTransaction) => record.source === value,
+            };
+            if (column.key === 'timeStatus') return {
+              ...column,
+              filters: Object.entries(statusMeta).map(([value, meta]) => ({ value, text: meta.label })),
+              onFilter: (value: React.Key | boolean, record: AggregatedTransaction) => record.status === value,
+            };
+            if (column.key === 'branchShift') return {
+              ...column,
+              filters: branchOptions.map(({ value, label }) => ({ value, text: label })),
+              onFilter: (value: React.Key | boolean, record: AggregatedTransaction) => record.branchId === value,
+            };
+            return column;
+          }),
+          expandable: { expandedRowRender: (record) => <Descriptions size="small" column={{ xs: 1, sm: 2 }} items={[
+            { key: 'customer', label: 'Khách hàng', children: record.customerName || '-' },
+            { key: 'reference', label: 'Mã tham chiếu', children: record.customerReference || '-' },
+            { key: 'amount', label: 'Giá trị giao dịch', children: record.amountLabel },
+            { key: 'rate', label: 'Tỷ giá / phí', children: record.valueDetail || record.type },
+            { key: 'debt', label: 'Công nợ', children: record.debtLabel || '-' },
+            { key: 'branch', label: 'Chi nhánh / ca', children: `${record.branch} / ${record.shiftCode || '-'}` },
+          ]} /> },
+        }}
+      />
+
       <Modal
+        zIndex={1100}
         title={`Xóa giao dịch ${deactivateTarget?.code ?? ''}`}
         open={Boolean(deactivateTarget)}
         onCancel={() => setDeactivateTarget(null)}
