@@ -219,13 +219,18 @@ export function ReconciliationWorkspacePage({ provider }: { provider: 'WU' | 'MG
   ];
 
   const itemCols: ColumnsType<ReconItemDto> = [
-    { title: provider === 'WU' ? 'MSKH / MTCN' : 'Reference', dataIndex: 'code', width: 150, ellipsis: true },
+    { title: provider === 'WU' ? 'MSKH / MTCN' : 'Reference', dataIndex: 'code', width: 170,
+      render: (code, row) => <Space direction="vertical" size={0}><Typography.Text>{code}</Typography.Text><Typography.Text type="secondary">{row.branchName ? `${row.branchCode ?? ''} - ${row.branchName}` : branchLabel(row.branchId) ?? '—'}</Typography.Text></Space> },
     { title: 'Khách hàng', dataIndex: 'customerName', ellipsis: true, responsive: ['lg'],
       render: (v) => v || <Typography.Text type="secondary">—</Typography.Text> },
     { title: 'Kết quả', dataIndex: 'status', width: 160,
-      render: (s) => <Tag color={ITEM_STATUS[s]?.color}>{ITEM_STATUS[s]?.label ?? s}</Tag> },
+      render: (s, row) => <Space direction="vertical" size={4}>
+        <Tag color={ITEM_STATUS[s]?.color}>{ITEM_STATUS[s]?.label ?? s}</Tag>
+        {row.previousMatchRunId && <Tooltip title={`Final nguồn: ${row.previousMatchRunId}`}><Tag color="blue">Đã khớp trước</Tag></Tooltip>}
+        {row.debtStatus && <Tag>{({ PENDING: 'Nợ: Chờ đối chiếu', RECONCILED: 'Nợ: Chờ thanh toán', SETTLED: 'Nợ: Đã thanh toán', CANCELLED: 'Nợ: Đã hủy' } as Record<string, string>)[row.debtStatus] ?? row.debtStatus}</Tag>}
+      </Space> },
     { title: 'Hệ thống', dataIndex: 'systemAmount', width: 118, align: 'right', render: money },
-    { title: 'Journal', dataIndex: 'journalAmount', width: 118, align: 'right', render: money },
+    { title: 'Journal / đã xác nhận', dataIndex: 'journalAmount', width: 128, align: 'right', render: money },
     { title: 'Chênh lệch', dataIndex: 'varianceAmount', width: 118, align: 'right',
       render: (v) => <Typography.Text strong type={v === 0 ? undefined : 'danger'}>{money(v)}</Typography.Text> },
   ];
@@ -260,7 +265,7 @@ export function ReconciliationWorkspacePage({ provider }: { provider: 'WU' | 'MG
               { label: 'Lần gần nhất', value: latestRun ? `${latestRun.matchedCount}/${latestRun.totalCount}` : '—', note: latestRun ? runPeriodLabel(latestRun) : 'Chưa đối chiếu', icon: <CheckCircleOutlined /> },
             ] : [
               { label: 'Chờ tổng hợp', value: String(submittedBranchRuns.length), note: `Bản ${provider} từ chi nhánh`, icon: <ClockCircleOutlined /> },
-              { label: 'Đang chọn', value: String(selectedBranchRunIds.length), note: 'Cùng khoảng ngày và loại tiền', icon: <ApartmentOutlined /> },
+              { label: 'Nguồn Journal đang chọn', value: String(selectedBranchRunIds.length), note: 'Phạm vi giao dịch: Toàn công ty', icon: <ApartmentOutlined /> },
               { label: 'Bản cuối', value: String(visibleRuns.length), note: 'Đã tạo trên hệ thống', icon: <CheckCircleOutlined /> },
             ]}
           />
@@ -331,7 +336,7 @@ export function ReconciliationWorkspacePage({ provider }: { provider: 'WU' | 'MG
                   <Space size={4} wrap>
                     <Tag>{runPeriodLabel(selectionAnchor)}</Tag>
                     <Tag>{selectionAnchor.currencyCode}</Tag>
-                    <Tag color="gold">{selectedBranchRunIds.length} chi nhánh</Tag>
+                    <Tag color="gold">{selectedBranchRunIds.length} nguồn Journal · Toàn công ty</Tag>
                   </Space>
                 </div>
               )}
@@ -452,6 +457,7 @@ export function ReconciliationWorkspacePage({ provider }: { provider: 'WU' | 'MG
             extra={selectedRunSummary ? (
               <Space size={4} wrap>
                 <Tag>{selectedRunSummary.currencyCode}</Tag>
+                {selectedRunSummary.stage === 'FINAL' && <Tag color="gold">Toàn công ty</Tag>}
                 <Tag color={varianceItems === 0 ? 'green' : 'orange'}>{matchedItems}/{items.length} khớp</Tag>
               </Space>
             ) : null}
@@ -464,6 +470,7 @@ export function ReconciliationWorkspacePage({ provider }: { provider: 'WU' | 'MG
                 dataSource={items}
                 pagination={{ pageSize: 10, size: 'small', hideOnSinglePage: true }}
                 locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Bản đối chiếu chưa có dữ liệu" /> }}
+                expandable={{ rowExpandable: (row) => Boolean(row.note), expandedRowRender: (row) => <Typography.Text>{row.note}</Typography.Text> }}
               />
             ) : (
               <div className="reconciliation-empty-detail">

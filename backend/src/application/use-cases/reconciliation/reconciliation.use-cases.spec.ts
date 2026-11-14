@@ -270,7 +270,7 @@ describe('CreateProviderFinalRunUseCase', () => {
     }));
   });
 
-  it('chỉ Final các bản được tick và giữ bản chi nhánh chưa chọn ở hàng chờ', async () => {
+  it('chỉ tiêu thụ bản được tick nhưng vẫn hiển thị giao dịch từ chi nhánh chưa chọn', async () => {
     const repo = makeRepo();
     const businessDate = new Date('2026-08-01T00:00:00.000Z');
     const runA = branchRun('run-a', BRANCH_A, 'WU', businessDate, '1234567890');
@@ -290,8 +290,8 @@ describe('CreateProviderFinalRunUseCase', () => {
       postFinancial: true,
       result: expect.objectContaining({
         matchedCount: 1,
-        totalCount: 1,
-        items: [expect.objectContaining({ transactionId: 'tx-a' })],
+        totalCount: 2,
+        items: [expect.objectContaining({ transactionId: 'tx-a', status: 'MATCHED' }), expect.objectContaining({ transactionId: 'tx-b', status: 'MISSING_IN_JOURNAL' })],
       }),
     }));
   });
@@ -461,7 +461,7 @@ describe('CreateProviderFinalRunUseCase', () => {
     await useCase.execute('WU', ['run-a'], admin);
     expect(repo.saveRun).toHaveBeenCalledWith(expect.objectContaining({
       sourceRunIds: ['run-a'],
-      result: expect.objectContaining({ totalCount: 1, matchedCount: 1 }),
+      result: expect.objectContaining({ totalCount: 2, matchedCount: 1 }),
     }));
   });
 

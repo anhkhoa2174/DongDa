@@ -19,23 +19,47 @@ export class PrismaReconciliationRepository implements IReconciliationRepository
     private readonly notifications: NotificationService,
   ) {}
 
-  async listSystemTxByProvider(provider: string, dateFrom: Date, dateTo: Date, branchId?: string): Promise<SystemTxn[]> {
+  private async companyIdForUser(userId: string): Promise<string> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId }, select: { employees: { select: { branches: { select: { company_id: true } } } } },
+    });
+    const companyId = user?.employees.branches.company_id;
+    if (!companyId) throw new BadRequestException('Không xác định được công ty của tài khoản đối chiếu');
+    return companyId;
+  }
+
+  async listSystemTxByProvider(provider: string, dateFrom: Date, dateTo: Date, branchId?: string, companyUserId?: string): Promise<SystemTxn[]> {
+    const companyId = companyUserId ? await this.companyIdForUser(companyUserId) : undefined;
     const rows = await this.prisma.customer_transactions.findMany({
       where: {
         operation_code: provider as any,
         status: 'COMPLETED',
         business_date: { gte: dateFrom, lte: dateTo },
         ...(branchId ? { branch_id: branchId } : {}),
+        ...(companyId ? { branches: { company_id: companyId } } : {}),
       },
-      include: { wu_transaction_details: true, mg_transaction_details: true },
+      include: { wu_transaction_details: true, mg_transaction_details: true, debt_account: true },
     });
+    const confirmedRows = companyId ? rows.filter((row) => row.debt_account?.status === 'ACTIVE'
+      && ['RECONCILED', 'SETTLED'].includes(row.debt_account.lifecycle_status)
+      && row.debt_account.reconciliation_run_id) : [];
+    const evidence = confirmedRows.length ? await this.prisma.reconciliation_items.findMany({
+      where: {
+        transaction_id: { in: confirmedRows.map((row) => row.id) },
+        reconciliation_run_id: { in: [...new Set(confirmedRows.map((row) => row.debt_account!.reconciliation_run_id!))] },
+        status: 'MATCHED',
+        reconciliation_runs: { stage: 'FINAL', scope: 'COMPANY', provider: provider as any, posted_at: { not: null } },
+      },
+      select: { transaction_id: true, reconciliation_run_id: true, code: true, note: true, currency_code: true, system_amount: true, journal_amount: true },
+    }) : [];
+    const evidenceByTransaction = new Map(evidence.map((item) => [`${item.transaction_id}:${item.reconciliation_run_id}`, item]));
     const out: SystemTxn[] = [];
     for (const r of rows) {
       const code = provider === 'WU'
         ? r.wu_transaction_details?.mtcn
         : r.mg_transaction_details?.reference_no;
       if (!code) continue;
-      out.push({
+      const transaction: SystemTxn = {
         code: normalizeReconciliationCode(code),
         transactionId: r.id,
         branchId: r.branch_id,
@@ -46,7 +70,17 @@ export class PrismaReconciliationRepository implements IReconciliationRepository
           ? r.wu_transaction_details!.paid_currency as 'USD' | 'VND'
           : r.mg_transaction_details!.paid_currency as 'USD' | 'VND',
         customerName: r.customer_name ?? null,
-      });
+      };
+      const debt = r.debt_account;
+      const previous = debt?.reconciliation_run_id ? evidenceByTransaction.get(`${r.id}:${debt.reconciliation_run_id}`) : undefined;
+      const previousCode = previous?.code ?? previous?.note?.split(' · ')[0];
+      if (previous && previousCode && normalizeReconciliationCode(previousCode) === transaction.code
+        && previous.currency_code === transaction.currencyCode && debt?.currency_code === transaction.currencyCode
+        && Number(previous.system_amount) === transaction.amount
+        && Number(previous.journal_amount) === transaction.amount) {
+        transaction.previousMatchRunId = previous.reconciliation_run_id;
+      }
+      out.push(transaction);
     }
     return out;
   }
@@ -63,7 +97,7 @@ export class PrismaReconciliationRepository implements IReconciliationRepository
     const rnd = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
 
     // Các dòng có mặt trong Journal (khớp / lệch / thiếu-hệ-thống)
-    const journalItems = result.items.filter((i) => i.status !== 'MISSING_IN_JOURNAL');
+    const journalItems = result.items.filter((i) => i.status !== 'MISSING_IN_JOURNAL' && !i.previousMatchRunId);
     // Journal rỗng và hệ thống cũng không phát sinh là một kết quả đối chiếu hợp lệ.
     const fullyMatched = isFullyMatchedReconciliation(result);
     const status = fullyMatched ? 'MATCHED' : 'PENDING_REVIEW';
@@ -139,7 +173,7 @@ export class PrismaReconciliationRepository implements IReconciliationRepository
         data: {
           journal_file_id: file.id, provider: input.provider as any, scope: input.scope, branch_id: input.branchId ?? null,
           business_date: input.businessDate, batch_no: `JB-${rnd}`, status: 'PARSED',
-          row_count: journalItems.length, total_amount: result.journalTotal, currency_code: input.currencyCode,
+          row_count: journalItems.length, total_amount: journalItems.reduce((sum, item) => sum + item.journalAmount, 0), currency_code: input.currencyCode,
           parsed_at: now,
         },
       });
@@ -176,13 +210,14 @@ export class PrismaReconciliationRepository implements IReconciliationRepository
           reconciliation_items: {
             create: result.items.map((it) => {
               const rowKey = `${normalizeReconciliationCode(it.code)}::${it.currencyCode}`;
-              const journalRowId = it.status !== 'MISSING_IN_JOURNAL'
+              const journalRowId = it.status !== 'MISSING_IN_JOURNAL' && !it.previousMatchRunId
                 ? (journalRowIds.get(rowKey)?.shift() ?? null)
                 : null;
               return ({
                 code: it.code,
                 journal_row_id: journalRowId,
                 transaction_id: it.transactionId ?? null,
+                previous_match_run_id: it.previousMatchRunId ?? null,
                 branch_id: it.branchId ?? null,
                 system_amount: it.systemAmount, journal_amount: it.journalAmount, variance_amount: it.varianceAmount,
                 currency_code: it.currencyCode,
@@ -306,7 +341,8 @@ export class PrismaReconciliationRepository implements IReconciliationRepository
       where: { reconciliation_run_id: runId },
       include: {
         journal_rows: { select: { currency_code: true, customer_name: true } },
-        customer_transactions: { select: { customer_name: true } },
+        branches: { select: { name: true, code: true } },
+        customer_transactions: { select: { customer_name: true, debt_account: { select: { lifecycle_status: true } } } },
       },
       orderBy: { created_at: 'asc' },
     });
@@ -317,12 +353,16 @@ export class PrismaReconciliationRepository implements IReconciliationRepository
         code: r.code ?? legacyCode ?? '',
         transactionId: r.transaction_id ?? null,
         branchId: r.branch_id ?? null,
+        branchName: r.branches?.name ?? null,
+        branchCode: r.branches?.code ?? null,
         systemAmount: Number(r.system_amount),
         journalAmount: Number(r.journal_amount),
         varianceAmount: Number(r.variance_amount),
         currencyCode: r.currency_code as 'USD' | 'VND',
         customerName: r.journal_rows?.customer_name ?? r.customer_transactions?.customer_name ?? null,
         note: rest.join(' · ') || undefined,
+        previousMatchRunId: r.previous_match_run_id ?? undefined,
+        debtStatus: r.customer_transactions?.debt_account?.lifecycle_status ?? null,
       };
     });
   }
@@ -372,11 +412,13 @@ export class PrismaReconciliationRepository implements IReconciliationRepository
     }));
   }
 
-  async getBranchRunsForFinal(provider: 'WU' | 'MG', runIds: string[]): Promise<import('../../../domain/repositories/reconciliation.repository').BranchRunForFinal[]> {
+  async getBranchRunsForFinal(provider: 'WU' | 'MG', runIds: string[], companyUserId?: string): Promise<import('../../../domain/repositories/reconciliation.repository').BranchRunForFinal[]> {
+    const companyId = companyUserId ? await this.companyIdForUser(companyUserId) : undefined;
     const runs = await this.prisma.reconciliation_runs.findMany({
       where: {
         id: { in: runIds }, provider, stage: 'BRANCH', submitted_at: { not: null },
         final_targets: { none: {} },
+        ...(companyId ? { branches: { company_id: companyId } } : {}),
       },
       include: {
         branches: { select: { code: true, name: true } },
@@ -543,7 +585,7 @@ export class PrismaReconciliationRepository implements IReconciliationRepository
     }
     const accounts = await tx.debt_accounts.findMany({
       where: { id: { in: accountRefs.map((account: any) => account.id) } },
-      select: { id: true, transaction_id: true, lifecycle_status: true, currency_code: true },
+      select: { id: true, transaction_id: true, lifecycle_status: true, currency_code: true, reconciliation_run_id: true },
     });
     const invalid = accounts.find((account: any) => !['PENDING', 'RECONCILED', 'SETTLED'].includes(account.lifecycle_status));
     if (invalid) {
@@ -559,7 +601,32 @@ export class PrismaReconciliationRepository implements IReconciliationRepository
         `Loại tiền công nợ giao dịch ${currencyMismatch.transaction_id} không khớp bản đối chiếu`,
       );
     }
-
+    const currentTransactions = await tx.customer_transactions.findMany({
+      where: { id: { in: transactionIds } },
+      include: { wu_transaction_details: true, mg_transaction_details: true },
+    });
+    const currentById = new Map<string, any>(currentTransactions.map((transaction: any) => [transaction.id, transaction]));
+    for (const item of itemByTransactionId.values()) {
+      const current = currentById.get(item.transactionId!);
+      const detail = current?.operation_code === 'WU' ? current.wu_transaction_details : current?.mg_transaction_details;
+      const code = current?.operation_code === 'WU' ? detail?.mtcn : detail?.reference_no;
+      const amount = current?.operation_code === 'WU'
+        ? Number(detail?.paid_currency === 'VND' ? detail?.wu_vnd_amount : detail?.wu_usd_amount)
+        : Number(detail?.paid_currency === 'VND' ? current?.vnd_amount : current?.amount);
+      if (!current || current.status !== 'COMPLETED' || !code
+        || normalizeReconciliationCode(code) !== normalizeReconciliationCode(item.code)
+        || detail?.paid_currency !== item.currencyCode || !Number.isFinite(amount)
+        || amount !== item.systemAmount || amount !== item.journalAmount) {
+        throw new BadRequestException('Giao dịch đã thay đổi trong lúc đối chiếu. Vui lòng tạo bản đối chiếu mới.');
+      }
+    }
+    for (const account of accounts) {
+      const item = itemByTransactionId.get(account.transaction_id);
+      if (item?.previousMatchRunId && (!['RECONCILED', 'SETTLED'].includes(account.lifecycle_status)
+        || account.reconciliation_run_id !== item.previousMatchRunId)) {
+        throw new BadRequestException('Kết quả đã khớp trước đây không còn hợp lệ. Vui lòng đối chiếu lại.');
+      }
+    }
     const pendingAccountIds = accounts
       .filter((account: any) => account.lifecycle_status === 'PENDING')
       .map((account: any) => account.id);

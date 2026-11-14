@@ -48,6 +48,7 @@ export interface SystemTxn {
   amount: number; // USD
   currencyCode: 'USD' | 'VND';
   customerName?: string | null;
+  previousMatchRunId?: string;
 }
 
 export interface JournalRow {
@@ -63,12 +64,16 @@ export interface ReconItem {
   code: string;
   transactionId?: string | null;
   branchId?: string | null;
+  branchName?: string | null;
+  branchCode?: string | null;
   systemAmount: number;
   journalAmount: number;
   varianceAmount: number;
   currencyCode: 'USD' | 'VND';
   customerName?: string | null; // tên khách theo Journal (ưu tiên) hoặc theo hệ thống
   note?: string;
+  previousMatchRunId?: string;
+  debtStatus?: string | null;
 }
 
 export interface ReconResult {
@@ -104,6 +109,7 @@ export function isValidReconciliationCode(code: string, provider: 'WU' | 'MG'): 
 // Thuật toán đối chiếu thuần (không phụ thuộc DB)
 export interface ReconcileOptions {
   matchByBranch?: boolean;
+  preservePreviousMatches?: boolean;
 }
 
 export function reconcile(
@@ -124,6 +130,7 @@ export function reconcile(
   }
   const matchedTransactionIds = new Set<string>();
   const seenJournalKeys = new Set<string>();
+  const uploadedCodes = new Set(journal.map((row) => normalizeReconciliationCode(row.code)));
 
   for (const jr of journal) {
     const currencyCode = jr.currencyCode ?? 'USD';
@@ -169,6 +176,19 @@ export function reconcile(
 
   for (const sys of system) {
     if (!matchedTransactionIds.has(sys.transactionId)) {
+      // A conflicting upload must remain a discrepancy, including a wrong Paid
+      // Currency. Only carry evidence when this reference is absent altogether.
+      const hasUploadedReference = uploadedCodes.has(normalizeReconciliationCode(sys.code));
+      if (options.preservePreviousMatches && sys.previousMatchRunId && !hasUploadedReference) {
+        items.push({
+          status: ReconItemStatus.MATCHED, code: normalizeReconciliationCode(sys.code), transactionId: sys.transactionId,
+          branchId: sys.branchId, currencyCode: sys.currencyCode,
+          systemAmount: sys.amount, journalAmount: sys.amount, varianceAmount: 0,
+          customerName: sys.customerName ?? null, previousMatchRunId: sys.previousMatchRunId,
+          note: `Đã khớp tại Final ${sys.previousMatchRunId}`,
+        });
+        continue;
+      }
       items.push({
         status: ReconItemStatus.MISSING_IN_JOURNAL, code: normalizeReconciliationCode(sys.code), transactionId: sys.transactionId,
         branchId: sys.branchId, currencyCode: sys.currencyCode, systemAmount: sys.amount, journalAmount: 0, varianceAmount: sys.amount,
@@ -179,7 +199,8 @@ export function reconcile(
   }
 
   const systemTotal = system.reduce((s, x) => s + x.amount, 0);
-  const journalTotal = journal.reduce((s, x) => s + x.amount, 0);
+  const journalTotal = journal.reduce((s, x) => s + x.amount, 0)
+    + items.filter((item) => item.previousMatchRunId).reduce((sum, item) => sum + item.journalAmount, 0);
   const matchedCount = items.filter((i) => i.status === ReconItemStatus.MATCHED).length;
   const totalCount = items.length;
   return {

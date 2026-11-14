@@ -73,7 +73,7 @@ export interface SavePendingJournalInput {
 
 export interface IReconciliationRepository {
   // Lấy GD hệ thống theo provider (WU/MG) để đối chiếu
-  listSystemTxByProvider(provider: string, dateFrom: Date, dateTo: Date, branchId?: string): Promise<SystemTxn[]>;
+  listSystemTxByProvider(provider: string, dateFrom: Date, dateTo: Date, branchId?: string, companyUserId?: string): Promise<SystemTxn[]>;
   saveRun(input: SaveRunInput): Promise<ReconRunSummary>;
   // branchId: lọc theo chi nhánh (GĐ/KTTH chọn xem riêng từng chi nhánh; STAFF bị ép theo chi nhánh của mình)
   listRuns(branchId?: string, provider?: 'WU' | 'MG'): Promise<ReconRunSummary[]>;
@@ -81,7 +81,7 @@ export interface IReconciliationRepository {
   getItems(runId: string): Promise<ReconItem[]>;
   submitBranchRun(provider: 'WU' | 'MG', runId: string, submittedByUserId: string): Promise<ReconRunSummary>;
   listSubmittedBranchRuns(provider: 'WU' | 'MG', branchId?: string): Promise<ReconRunSummary[]>;
-  getBranchRunsForFinal(provider: 'WU' | 'MG', runIds: string[]): Promise<BranchRunForFinal[]>;
+  getBranchRunsForFinal(provider: 'WU' | 'MG', runIds: string[], companyUserId?: string): Promise<BranchRunForFinal[]>;
   // F9.1 — đối chiếu quỹ hệ thống vs kiểm quỹ thực tế gần nhất
   fundReconciliation(branchId?: string): Promise<FundReconSheet[]>;
   // STAFF upload journal chờ KTTH duyệt

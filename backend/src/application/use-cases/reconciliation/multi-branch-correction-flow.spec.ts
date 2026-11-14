@@ -18,6 +18,7 @@ type TransactionState = {
   status: 'COMPLETED' | 'VOIDED';
   debtStatus: 'PENDING' | 'RECONCILED' | 'CANCELLED';
   revision: number;
+  previousMatchRunId?: string;
 };
 
 /**
@@ -83,6 +84,7 @@ class MultiBranchWorkflowRepository {
         branchId: transaction.branchId,
         amount: transaction.amount,
         currencyCode: 'USD' as const,
+        previousMatchRunId: transaction.debtStatus === 'RECONCILED' ? transaction.previousMatchRunId : undefined,
       }));
   }
 
@@ -128,7 +130,10 @@ class MultiBranchWorkflowRepository {
         for (const item of input.result.items) {
           if (item.status !== ReconItemStatus.MATCHED || !item.transactionId) continue;
           const transaction = this.transactions.get(item.transactionId);
-          if (transaction?.debtStatus === 'PENDING') transaction.debtStatus = 'RECONCILED';
+          if (transaction?.debtStatus === 'PENDING') {
+            transaction.debtStatus = 'RECONCILED';
+            transaction.previousMatchRunId = id;
+          }
         }
       }
     }
@@ -218,7 +223,7 @@ describe('Luồng mẫu nhiều chi nhánh: đối chiếu sai → sửa/xóa �
     ]);
     const final2 = await finalUseCase.execute('WU', [branchA2.id, branchC2.id], admin);
 
-    expect(final2).toEqual(expect.objectContaining({ matchedCount: 1, totalCount: 1, matchRate: 1 }));
+    expect(final2).toEqual(expect.objectContaining({ matchedCount: 2, totalCount: 2, matchRate: 1 }));
     expect(repo.transactions.get(replacementA.id)?.debtStatus).toBe('RECONCILED');
     expect(repo.transactions.get('tx-c')?.debtStatus).toBe('CANCELLED');
     expect([...repo.transactions.values()].filter((transaction) => transaction.debtStatus === 'RECONCILED'))
@@ -275,7 +280,7 @@ describe('Luồng mẫu nhiều chi nhánh: đối chiếu sai → sửa/xóa �
       expect(repo.transactions.get('tx-cross-branch')?.debtStatus).toBe('RECONCILED');
     });
 
-    it('không khớp nếu Final chỉ chọn chi nhánh upload Journal sai', async () => {
+    it('khớp xuyên chi nhánh dù Final chỉ chọn bản upload Journal', async () => {
       const repo = new MultiBranchWorkflowRepository();
       repo.createTransaction({
         id: 'tx-not-selected', code: '5555555555', branchId: BRANCH_A,
@@ -288,10 +293,10 @@ describe('Luồng mẫu nhiều chi nhánh: đối chiếu sai → sửa/xóa �
 
       const final = await useCases.final.execute('WU', [branchB.id], admin);
 
-      expect(final).toEqual(expect.objectContaining({ matchedCount: 0, totalCount: 1 }));
+      expect(final).toEqual(expect.objectContaining({ matchedCount: 1, totalCount: 1 }));
       expect(repo.runs.get(final.id).result.items)
-        .toEqual([expect.objectContaining({ status: ReconItemStatus.MISSING_IN_SYSTEM })]);
-      expect(repo.transactions.get('tx-not-selected')?.debtStatus).toBe('PENDING');
+        .toEqual([expect.objectContaining({ status: ReconItemStatus.MATCHED, branchId: BRANCH_A })]);
+      expect(repo.transactions.get('tx-not-selected')?.debtStatus).toBe('RECONCILED');
     });
 
     it('giữ debt PENDING khi mã khớp xuyên chi nhánh nhưng số tiền lệch', async () => {

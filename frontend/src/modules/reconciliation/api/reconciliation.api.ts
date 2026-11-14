@@ -30,11 +30,15 @@ export interface ReconItemDto {
   code: string;
   transactionId?: string | null;
   branchId?: string | null;
+  branchName?: string | null;
+  branchCode?: string | null;
   systemAmount: number;
   journalAmount: number;
   varianceAmount: number;
   customerName?: string | null;
   note?: string;
+  previousMatchRunId?: string;
+  debtStatus?: string | null;
 }
 
 export interface JournalRowInput {

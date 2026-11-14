@@ -1097,6 +1097,7 @@ model reconciliation_items {
   reconciliation_run_id      String                       @db.Uuid
   journal_row_id             String?                      @db.Uuid
   transaction_id             String?                      @db.Uuid
+  previous_match_run_id      String?                      @db.Uuid
   branch_id                  String?                      @db.Uuid
   code                       String?                      @db.VarChar(150)
   system_amount              Decimal                      @default(0) @db.Decimal(20, 2)
@@ -1112,11 +1113,13 @@ model reconciliation_items {
   branches                   Branch?                      @relation(fields: [branch_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
   journal_rows               journal_rows?                @relation(fields: [journal_row_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
   reconciliation_runs        reconciliation_runs          @relation(fields: [reconciliation_run_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  previous_match_run         reconciliation_runs?         @relation("carried_final_match", fields: [previous_match_run_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
   users                      User?                        @relation(fields: [resolved_by_user_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
   customer_transactions      customer_transactions?       @relation(fields: [transaction_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
   @@index([branch_id, status], map: "idx_reconciliation_items_branch")
   @@index([reconciliation_run_id, status], map: "idx_reconciliation_items_run")
+  @@index([previous_match_run_id], map: "idx_reconciliation_items_previous_match_run")
 }
 
 model reconciliation_run_batches {
@@ -1161,6 +1164,7 @@ model reconciliation_runs {
   final_sources                                        reconciliation_final_sources[] @relation("reconciliation_final_sources_final")
   final_targets                                        reconciliation_final_sources[] @relation("reconciliation_final_sources_branch")
   debt_accounts                                        debt_accounts[]
+  carried_match_items                                  reconciliation_items[]        @relation("carried_final_match")
 
   @@index([provider, business_date, status], map: "idx_reconciliation_runs_provider_date")
   @@index([provider, period_from, period_to, currency_code, stage], map: "idx_reconciliation_runs_period")

@@ -204,6 +204,10 @@ describe('PrismaReconciliationRepository.saveRun — nhiều vòng Final cùng n
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const tx = {
       $executeRaw: jest.fn().mockResolvedValue(undefined),
+      customer_transactions: { findMany: jest.fn().mockResolvedValue([
+        { id: 'tx-old', status: 'COMPLETED', operation_code: 'WU', wu_transaction_details: { mtcn: '1111111111', paid_currency: 'USD', wu_usd_amount: 100 } },
+        { id: 'tx-new', status: 'COMPLETED', operation_code: 'WU', wu_transaction_details: { mtcn: '2222222222', paid_currency: 'USD', wu_usd_amount: 200 } },
+      ]) },
       debt_accounts: {
         findMany: jest.fn()
           .mockResolvedValueOnce([{ id: 'debt-old' }, { id: 'debt-new' }])

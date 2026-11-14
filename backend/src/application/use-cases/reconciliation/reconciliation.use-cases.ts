@@ -155,7 +155,7 @@ export class CreateProviderFinalRunUseCase {
       throw new ForbiddenException(`Chỉ GĐ/KTTH được tạo bản đối chiếu ${provider} cuối`);
     }
     const uniqueIds = [...new Set(branchRunIds)];
-    const sources = await this.repo.getBranchRunsForFinal(provider, uniqueIds);
+    const sources = await this.repo.getBranchRunsForFinal(provider, uniqueIds, actor.id);
     if (sources.length !== uniqueIds.length) {
       throw new BadRequestException('Có bản chi nhánh không tồn tại hoặc đã được tổng hợp');
     }
@@ -184,15 +184,16 @@ export class CreateProviderFinalRunUseCase {
       provider,
       first.summary.dateFrom,
       first.summary.dateTo,
+      undefined,
+      actor.id,
     );
-    const selectedBranchSystem = providerSystem.filter((item) => branchIds.includes(item.branchId));
-    const system = selectedBranchSystem.filter((item) => item.currencyCode === currencyCode);
+    const system = providerSystem.filter((item) => item.currencyCode === currencyCode);
     assertUniqueCompletedReferences(system, provider);
     // Final là đối chiếu toàn công ty. MTCN/Reference đã duy nhất trên các giao
     // dịch COMPLETED, nên Journal của một chi nhánh có thể ghép đúng giao dịch
     // thuộc chi nhánh khác; công nợ vẫn được ghi về chi nhánh của giao dịch gốc.
-    const result = reconcile(system, rows, { matchByBranch: false });
-    annotatePaidCurrencyMismatches(result, selectedBranchSystem);
+    const result = reconcile(system, rows, { matchByBranch: false, preservePreviousMatches: true });
+    annotatePaidCurrencyMismatches(result, providerSystem);
     const matchedTransactionIds = new Set(result.items
       .filter((item) => item.status === 'MATCHED' && item.transactionId)
       .map((item) => item.transactionId));
