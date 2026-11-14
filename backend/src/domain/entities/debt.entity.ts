@@ -56,6 +56,7 @@ export interface DebtMovement {
 
 // Tổng hợp 1 sổ nợ: tổng nợ, đã trả, còn lại, trạng thái
 export interface DebtAccountSummary extends DebtAccount {
+  transactionReference?: string | null;
   totalDebt: number;
   totalSettled: number;
   outstanding: number;

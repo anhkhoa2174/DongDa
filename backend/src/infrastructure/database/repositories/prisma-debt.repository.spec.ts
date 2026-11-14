@@ -157,3 +157,36 @@ describe('PrismaDebtRepository.listAccountSummaries — bộ lọc', () => {
     }));
   });
 });
+
+describe('PrismaDebtRepository — mã tham chiếu giao dịch phụ thuộc', () => {
+  const makeAccount = (providerCode: string, transaction: unknown) => ({
+    id: 'debt-1', branch_id: 'branch-1', transaction_id: transaction ? 'tx-1' : null,
+    provider_code: providerCode, currency_code: 'USD', name: 'Công nợ',
+    business_date: new Date('2026-09-01'), lifecycle_status: 'PENDING', transaction,
+  });
+
+  it.each([
+    ['WU', { wu_transaction_details: { mtcn: '0123456789', bank_account_id: 'bank-1' } }, '0123456789'],
+    ['MG', { mg_transaction_details: { reference_no: 'AB012345' } }, 'AB012345'],
+    ['WU', null, null],
+    ['MG', { mg_transaction_details: null }, null],
+  ])('trả mã của %s và giữ nguyên số 0 đầu mã', async (provider, transaction, reference) => {
+    const account = makeAccount(provider, transaction);
+    const prisma = {
+      debt_accounts: {
+        findMany: jest.fn().mockResolvedValue([account]),
+        findUnique: jest.fn().mockResolvedValue(account),
+      },
+      debt_movements: { groupBy: jest.fn().mockResolvedValue([]) },
+    };
+    const repository = new PrismaDebtRepository(prisma as any, {} as any);
+
+    const [summary] = await repository.listAccountSummaries();
+    expect(summary.transactionReference).toBe(reference);
+    expect((await repository.getAccountSummary('debt-1'))?.transactionReference).toBe(reference);
+    expect(prisma.debt_accounts.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      include: { transaction: { include: { wu_transaction_details: true, mg_transaction_details: true } } },
+    }));
+    expect(summary.settlementBankAccountId).toBe(provider === 'WU' && transaction ? 'bank-1' : null);
+  });
+});

@@ -5,6 +5,7 @@ export type DebtStatus = 'PENDING' | 'RECONCILED' | 'SETTLED' | 'CANCELLED';
 export interface DebtAccountSummaryDto {
   id: string;
   transactionId?: string | null;
+  transactionReference?: string | null;
   reconciliationRunId?: string | null;
   settlementBankAccountId?: string | null;
   branchId: string;

@@ -35,7 +35,7 @@ import { SectionContainer } from '@/shared/components/SectionContainer';
 import { useAuthStore } from '@/modules/auth/model/auth.store';
 import { hasPermission } from '@/modules/auth/model/permissions';
 import {
-  formatBankAccountLabel, formatCurrency, formatExchangeRate, numberInputFormatter, numberInputParser,
+  formatBankAccountLabel, formatCurrency, formatExchangeRate, formatWuMtcn, numberInputFormatter, numberInputParser,
   usdInputFormatter, usdInputParser,
 } from '@/shared/utils/formatters';
 import { useActiveRates } from '@/modules/exchange-rate/hooks/useExchangeRates';
@@ -280,6 +280,14 @@ export function DebtSettlementPage() {
       width: 190,
       render: (value: string) => branchById.get(value) ?? value,
     },
+    {
+      title: 'MSKH / MCCN',
+      dataIndex: 'transactionReference',
+      width: 170,
+      render: (value: string | null | undefined, record) => value
+        ? <Typography.Text>{record.providerCode === 'WU' ? formatWuMtcn(value) : value}</Typography.Text>
+        : '-',
+    },
     { title: 'Loại tiền', dataIndex: 'currencyCode', width: 95, align: 'center' },
     {
       title: 'Phát sinh',
@@ -384,7 +392,7 @@ export function DebtSettlementPage() {
         >
           <Form form={filterForm} initialValues={{ status: 'ALL' }} className="mb-4">
             <Row gutter={[8, 8]}>
-              <Col xs={24} md={12} xl={6}>
+              <Col xs={24} md={12} xl={5}>
                 <Form.Item name="dateRange" noStyle>
                   <RangePicker
                     className="w-full"
@@ -398,7 +406,7 @@ export function DebtSettlementPage() {
                   />
                 </Form.Item>
               </Col>
-              <Col xs={24} md={12} xl={5}>
+              <Col xs={24} md={12} xl={4}>
                 <Form.Item name="branchId" noStyle>
                   <Select
                     className="w-full"
@@ -411,7 +419,21 @@ export function DebtSettlementPage() {
                   />
                 </Form.Item>
               </Col>
-              <Col xs={12} md={6} xl={3}>
+              <Col xs={24} md={12} xl={5}>
+                <Form.Item name="bankAccountId" noStyle>
+                  <Select
+                    className="w-full"
+                    allowClear
+                    showSearch
+                    aria-label="Lọc theo ngân hàng"
+                    optionFilterProp="label"
+                    placeholder="Tất cả ngân hàng"
+                    options={bankAccounts.map((account) => ({ value: account.id, label: formatBankAccountLabel(account) }))}
+                    onChange={(bankAccountId) => setQuery((current) => ({ ...current, bankAccountId }))}
+                  />
+                </Form.Item>
+              </Col>
+              <Col xs={12} md={6} xl={2}>
                 <Form.Item name="providerCode" noStyle>
                   <Select
                     className="w-full"
@@ -422,7 +444,7 @@ export function DebtSettlementPage() {
                   />
                 </Form.Item>
               </Col>
-              <Col xs={12} md={6} xl={3}>
+              <Col xs={12} md={6} xl={2}>
                 <Form.Item name="currencyCode" noStyle>
                   <Select
                     className="w-full"
@@ -433,7 +455,7 @@ export function DebtSettlementPage() {
                   />
                 </Form.Item>
               </Col>
-              <Col xs={12} md={6} xl={4}>
+              <Col xs={12} md={6} xl={3}>
                 <Form.Item name="status" noStyle>
                   <Select
                     className="w-full"
@@ -501,10 +523,11 @@ export function DebtSettlementPage() {
         title={selectedDay ? `Công nợ ngày ${toDateLabel(selectedDay)}` : 'Công nợ'}
         onClose={() => setSelectedDay(null)}
         onSearchChange={() => setSelectedDebtIds([])}
-        getSearchText={(record) => [record.name, record.providerCode, record.currencyCode, branchById.get(record.branchId)].join(' ')}
+        getSearchText={(record) => [record.name, record.transactionReference, record.providerCode === 'WU' ? formatWuMtcn(record.transactionReference) : '', record.providerCode, record.currencyCode, branchById.get(record.branchId)].join(' ')}
         extra={canSettle && <Button type="primary" icon={<PayCircleOutlined />} disabled={selectedDebtIds.length === 0} onClick={openSelectedSettlement}>Thanh toán đã chọn ({selectedDebtIds.length})</Button>}
         tableProps={{
           rowKey: 'id', loading: isLoading, dataSource: selectedDayDebts,
+          scroll: { x: 1410 },
           columns: columns.map((column) => {
             if (!('dataIndex' in column)) return column;
             const options = column.dataIndex === 'status'
@@ -512,7 +535,8 @@ export function DebtSettlementPage() {
               : column.dataIndex === 'providerCode' ? ['WU', 'MG'].map((value) => ({ value, text: value }))
                 : column.dataIndex === 'currencyCode' ? ['USD', 'VND'].map((value) => ({ value, text: value }))
                   : column.dataIndex === 'branchId' ? branches.map((branch) => ({ value: branch.id, text: branch.name }))
-                    : undefined;
+                    : column.dataIndex === 'settlementBankAccountId' ? bankAccounts.map((account) => ({ value: account.id, text: formatBankAccountLabel(account) }))
+                      : undefined;
             if (!options) return column;
             const field = column.dataIndex as keyof DebtAccountSummaryDto;
             return { ...column, filters: options, onFilter: (value: React.Key | boolean, record: DebtAccountSummaryDto) => record[field] === value };
@@ -526,6 +550,7 @@ export function DebtSettlementPage() {
             expandedRowRender: (record) => <Descriptions size="small" column={{ xs: 1, sm: 2 }} items={[
               { key: 'name', label: 'Công nợ', children: record.name },
               { key: 'transaction', label: 'Mã giao dịch', children: record.transactionId ?? '-' },
+              { key: 'reference', label: record.providerCode === 'WU' ? 'MSKH' : 'MCCN', children: record.transactionReference ? (record.providerCode === 'WU' ? formatWuMtcn(record.transactionReference) : record.transactionReference) : '-' },
             ]} />
           },
         }}

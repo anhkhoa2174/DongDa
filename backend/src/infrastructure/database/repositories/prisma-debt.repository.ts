@@ -524,7 +524,7 @@ export class PrismaDebtRepository implements IDebtRepository {
 
   async getAccountSummary(id: string): Promise<DebtAccountSummary | null> {
     const acc = await this.prisma.debt_accounts.findUnique({
-      where: { id }, include: { transaction: { include: { wu_transaction_details: true } } },
+      where: { id }, include: { transaction: { include: { wu_transaction_details: true, mg_transaction_details: true } } },
     });
     if (!acc) return null;
     return this.buildSummary(acc);
@@ -550,7 +550,7 @@ export class PrismaDebtRepository implements IDebtRepository {
           },
         }),
       },
-      include: { transaction: { include: { wu_transaction_details: true } } },
+      include: { transaction: { include: { wu_transaction_details: true, mg_transaction_details: true } } },
       orderBy: [{ business_date: 'desc' }, { created_at: 'desc' }],
     });
     return Promise.all(accounts.map((a) => this.buildSummary(a)));
@@ -588,6 +588,11 @@ export class PrismaDebtRepository implements IDebtRepository {
     const outstanding = totalDebt - totalSettled;
     return {
       ...toAccount(acc),
+      transactionReference: acc.provider_code === 'WU'
+        ? acc.transaction?.wu_transaction_details?.mtcn ?? null
+        : acc.provider_code === 'MG'
+          ? acc.transaction?.mg_transaction_details?.reference_no ?? null
+          : null,
       totalDebt,
       totalSettled,
       outstanding,
