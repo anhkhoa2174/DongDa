@@ -28,6 +28,8 @@ import { useCreateWu, useWuRecentOptions, useWuTransactions } from '../hooks/use
 import type { ExchangeRateDto, ExchangeRateType, ServiceProvider } from '@/modules/exchange-rate/api/exchangeRate.api';
 import { clampPaidRate, getPaidRateBounds, PAID_RATE_STEP } from '@/modules/transactions/utils/paidRateSlider';
 import { TransactionCreatePage } from '@/modules/transactions/components/TransactionCreatePage';
+import { TransactionMessageCopyButton } from '@/modules/transactions/components/TransactionMessageCopyButton';
+import { buildTransactionMessage } from '@/modules/transactions/utils/transactionMessage';
 import { useTransactionBranchScope } from '@/modules/transactions/hooks/useTransactionBranchScope';
 import { positiveNumberRule } from '@/modules/transactions/utils/formRules';
 import { clampVndDeduction, suggestVndDeduction } from '@/modules/transactions/utils/vndDeduction';
@@ -401,7 +403,11 @@ export function WuWorkspacePage() {
     >
       <Row justify="center">
         <Col xs={24} xl={18}>
-          <Card title={isEditMode ? `Sửa giao dịch WU ${editTransaction?.transactionNo ?? ''}` : 'Tạo giao dịch WU'} size="small" loading={isEditMode && isLoadingEditTransaction}>
+          <Card
+            title={isEditMode ? `Sửa giao dịch WU ${editTransaction?.transactionNo ?? ''}` : 'Tạo giao dịch WU'}
+            size="small"
+            loading={isEditMode && isLoadingEditTransaction}
+          >
             <Form form={form} layout="vertical" onFinish={onCreate}
               onKeyDownCapture={preventNumberInputEnter}
               disabled={!canSubmit || (isEditMode && !editTransaction)}
@@ -626,16 +632,32 @@ export function WuWorkspacePage() {
                 </Form.Item>
               )}
 
-              <Row gutter={8} className="mb-3">
-                <Col xs={24} md={12}>
+              <Row gutter={[8, 8]} className="mb-3">
+                <Col xs={24} md={8}>
                   <Button icon={<DownloadOutlined />} loading={exportingBank === 'MSB'} disabled={!canSubmit || exportingBank !== null} onClick={() => onExport('MSB')} block>
                     Xuất phiếu MSB
                   </Button>
                 </Col>
-                <Col xs={24} md={12}>
+                <Col xs={24} md={8}>
                   <Button icon={<DownloadOutlined />} loading={exportingBank === 'ACB'} disabled={!canSubmit || exportingBank !== null} onClick={() => onExport('ACB')} block>
                     Xuất phiếu ACB
                   </Button>
+                </Col>
+                <Col xs={24} md={8}>
+                  <TransactionMessageCopyButton
+                    block
+                    disabled={!canSubmit || (isEditMode && !editTransaction)}
+                    getText={() => {
+                      const values: Partial<WuFormValues> = form.getFieldsValue(true);
+                      return buildTransactionMessage({
+                        provider: 'WU',
+                        reference: values.mtcn,
+                        amount: values.paidCurrency === 'VND' ? values.wuVndAmount : values.wuUsdAmount,
+                        currency: values.paidCurrency,
+                        customer: values,
+                      });
+                    }}
+                  />
                 </Col>
               </Row>
 

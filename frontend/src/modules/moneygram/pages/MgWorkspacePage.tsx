@@ -24,6 +24,8 @@ import type { ExchangeRateDto, ExchangeRateType, ServiceProvider } from '@/modul
 import { clampPaidRate, getPaidRateBounds, PAID_RATE_STEP } from '@/modules/transactions/utils/paidRateSlider';
 
 import { TransactionCreatePage } from '@/modules/transactions/components/TransactionCreatePage';
+import { TransactionMessageCopyButton } from '@/modules/transactions/components/TransactionMessageCopyButton';
+import { buildTransactionMessage } from '@/modules/transactions/utils/transactionMessage';
 import { useTransactionBranchScope } from '@/modules/transactions/hooks/useTransactionBranchScope';
 import { positiveNumberRule } from '@/modules/transactions/utils/formRules';
 import { clampVndDeduction, suggestVndDeduction } from '@/modules/transactions/utils/vndDeduction';
@@ -224,7 +226,11 @@ export function MgWorkspacePage() {
     >
       <Row justify="center">
         <Col xs={24} xl={18}>
-          <Card title={isEditMode ? `Sửa giao dịch MG ${editTransaction?.transactionNo ?? ''}` : 'Tạo giao dịch MG'} size="small" loading={isEditMode && isLoadingEditTransaction}>
+          <Card
+            title={isEditMode ? `Sửa giao dịch MG ${editTransaction?.transactionNo ?? ''}` : 'Tạo giao dịch MG'}
+            size="small"
+            loading={isEditMode && isLoadingEditTransaction}
+          >
             <Form form={form} layout="vertical" onFinish={onCreate}
               onKeyDownCapture={preventNumberInputEnter}
               disabled={!canSubmit || (isEditMode && !editTransaction)}
@@ -388,6 +394,26 @@ export function MgWorkspacePage() {
                   <Input.TextArea rows={3} maxLength={500} showCount placeholder="Mô tả thông tin sai và nội dung đã sửa" />
                 </Form.Item>
               )}
+
+              <Row gutter={[8, 8]} className="mb-3">
+                <Col span={24}>
+                  <TransactionMessageCopyButton
+                    block
+                    disabled={!canSubmit || (isEditMode && !editTransaction)}
+                    description="Mã giao dịch, tên khách và số tiền được lấy từ form MG. Bổ sung địa chỉ, giấy tờ và các thông tin còn thiếu vào mẫu trước khi gửi."
+                    getText={() => {
+                      const values: Partial<MgFormValues> = form.getFieldsValue(true);
+                      return buildTransactionMessage({
+                        provider: 'MG',
+                        reference: normalizeMgReference(values.referenceNo),
+                        amount: values.paidAmount,
+                        currency: values.paidCurrency,
+                        customer: values,
+                      });
+                    }}
+                  />
+                </Col>
+              </Row>
 
               <Button type="primary" htmlType="submit" icon={isEditMode ? <EditOutlined /> : <SendOutlined />} loading={create.isPending || replace.isPending} disabled={!canSubmit || !systemRate} block>
                 {isEditMode ? (user?.role === 'branch' ? 'Gửi yêu cầu sửa giao dịch' : 'Lưu giao dịch đã sửa') : 'Tạo giao dịch'}
