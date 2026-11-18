@@ -21,6 +21,51 @@ function makeRepo() {
 }
 
 describe('RunReconciliationUseCase', () => {
+  it.each([
+    ['WU', '3910103502'],
+    ['MG', 'AB12CD34'],
+  ] as const)('%s reports an existing USD transaction uploaded in a VND Journal without matching or posting it', async (provider, code) => {
+    const repo = makeRepo();
+    repo.listSystemTxByProvider.mockResolvedValue([{
+      code, amount: 193.11, currencyCode: 'USD', branchId: BRANCH_A,
+      transactionId: 'usd-tx', customerName: 'PHUNG THANH LAN',
+    }]);
+
+    await new RunReconciliationUseCase(repo as any).execute({
+      provider, businessDate: '2026-11-17', currencyCode: 'VND',
+      rows: [{ code, amount: 193.11, currencyCode: 'VND', customerName: 'PHUNG THANH LAN' }],
+    }, staffA);
+
+    expect(repo.saveRun).toHaveBeenCalledWith(expect.objectContaining({
+      currencyCode: 'VND', postFinancial: false,
+      result: expect.objectContaining({
+        matchedCount: 0,
+        items: [expect.objectContaining({
+          code, status: 'MISSING_IN_SYSTEM', currencyCode: 'VND',
+          systemAmount: 0, journalAmount: 193.11,
+          note: 'Sai Paid Currency: Journal VND, giao dịch USD',
+        })],
+      }),
+    }));
+  });
+
+  it('matches the same USD reference and amount when the Journal uses USD', async () => {
+    const repo = makeRepo();
+    repo.listSystemTxByProvider.mockResolvedValue([{
+      code: '3910103502', amount: 193.11, currencyCode: 'USD', branchId: BRANCH_A, transactionId: 'usd-tx',
+    }]);
+    await new RunReconciliationUseCase(repo as any).execute({
+      provider: 'WU', businessDate: '2026-11-17', currencyCode: 'USD',
+      rows: [{ code: '3910103502', amount: 193.11, currencyCode: 'USD' }],
+    }, staffA);
+    expect(repo.saveRun).toHaveBeenCalledWith(expect.objectContaining({
+      result: expect.objectContaining({
+        matchedCount: 1,
+        items: [expect.objectContaining({ status: 'MATCHED', transactionId: 'usd-tx', currencyCode: 'USD' })],
+      }),
+    }));
+  });
+
   it('ghi rõ dòng Journal trùng thay vì từ chối toàn bộ lần đối chiếu', async () => {
     const repo = makeRepo();
     const useCase = new RunReconciliationUseCase(repo as any);

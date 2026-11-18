@@ -226,6 +226,7 @@ export function ReconciliationWorkspacePage({ provider }: { provider: 'WU' | 'MG
     { title: 'Kết quả', dataIndex: 'status', width: 160,
       render: (s, row) => <Space direction="vertical" size={4}>
         <Tag color={ITEM_STATUS[s]?.color}>{ITEM_STATUS[s]?.label ?? s}</Tag>
+        {row.note?.startsWith('Sai Paid Currency:') && <Typography.Text type="danger" className="text-xs!">{row.note}</Typography.Text>}
         {row.previousMatchRunId && <Tooltip title={`Final nguồn: ${row.previousMatchRunId}`}><Tag color="blue">Đã khớp trước</Tag></Tooltip>}
         {row.debtStatus && <Tag>{({ PENDING: 'Nợ: Chờ đối chiếu', RECONCILED: 'Nợ: Chờ thanh toán', SETTLED: 'Nợ: Đã thanh toán', CANCELLED: 'Nợ: Đã hủy' } as Record<string, string>)[row.debtStatus] ?? row.debtStatus}</Tag>}
       </Space> },

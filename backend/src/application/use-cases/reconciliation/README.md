@@ -29,6 +29,9 @@ branch submissions do not block Final.
   never reopened, counted as new debts, re-posted or moved to another Final.
 
 Branch-stage reconciliation remains branch-scoped and never inherits matches.
+Both branch and Final results explain when a missing reference exists in the
+same scope under a different Paid Currency. These rows remain unmatched; the
+diagnostic does not change the transaction, debt currency or Journal input.
 Selecting Journal sources and reading company transactions are both restricted
 to the authenticated operator's company. No system-wide fallback is used if the
 operator's company cannot be determined.

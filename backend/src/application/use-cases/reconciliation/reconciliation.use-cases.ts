@@ -82,10 +82,11 @@ export class RunReconciliationUseCase {
     if (dto.currencyCode && dto.currencyCode !== currencyCode) {
       throw new BadRequestException('Loại tiền đối chiếu không khớp các dòng Journal');
     }
-    const system = (await this.repo.listSystemTxByProvider(dto.provider, dateFrom, dateTo, branchId))
-      .filter((item) => item.currencyCode === currencyCode);
+    const providerSystem = await this.repo.listSystemTxByProvider(dto.provider, dateFrom, dateTo, branchId);
+    const system = providerSystem.filter((item) => item.currencyCode === currencyCode);
     assertUniqueCompletedReferences(system, dto.provider as 'WU' | 'MG');
     const result = reconcile(system, rows);
+    annotatePaidCurrencyMismatches(result, providerSystem);
     const run = await this.repo.saveRun({
       provider: dto.provider,
       businessDate,
