@@ -471,6 +471,10 @@ export class PrismaReconciliationRepository implements IReconciliationRepository
             system_amount: true,
             actual_amount: true,
             variance: true,
+            cash_count_denominations: {
+              select: { denomination: true, quantity: true, amount: true },
+              orderBy: { denomination: 'desc' },
+            },
           },
         },
       },
@@ -509,6 +513,11 @@ export class PrismaReconciliationRepository implements IReconciliationRepository
           physicalActual: Number(line.actual_amount),
           variance,
           status,
+          ...(['USD', 'VND'].includes(String(line.currency_code)) ? {
+            denominations: (line.cash_count_denominations ?? []).map((item) => ({
+              denomination: Number(item.denomination), quantity: item.quantity, amount: Number(item.amount),
+            })).sort((first, second) => second.denomination - first.denomination),
+          } : {}),
         };
       });
       const varianceCount = lines.filter((line) => line.status !== 'MATCH').length;

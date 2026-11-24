@@ -9,6 +9,7 @@ import { formatDateTime, formatNumber } from '@/shared/utils/formatters';
 import { useFundReconciliation } from '../hooks/useReconciliation';
 import type { FundReconLineDto, FundReconSheetDto } from '../api/reconciliation.api';
 import { useBranches } from '@/shared/hooks/useBranches';
+import { FundReconDenominations } from '../components/FundReconDenominations';
 
 const quantity = (amount: number, currencyCode: string) => (
   `${formatNumber(amount, currencyCode === 'VND' ? 0 : 2)} ${currencyCode}`
@@ -182,12 +183,18 @@ export function ReconciliationPage() {
               {selectedSheet.note && <Typography.Text className="sm:col-span-2"><strong>Ghi chú:</strong> {selectedSheet.note}</Typography.Text>}
             </div>
             <Table<FundReconLineDto>
+              key={selectedSheet.id}
               rowKey="currencyCode"
               size="small"
               pagination={false}
               columns={lineColumns}
               dataSource={selectedSheet.lines}
               scroll={{ x: 700 }}
+              expandable={{
+                rowExpandable: (line) => line.currencyCode === 'USD' || line.currencyCode === 'VND',
+                defaultExpandedRowKeys: selectedSheet.lines.filter((line) => line.currencyCode === 'USD' || line.currencyCode === 'VND').map((line) => line.currencyCode),
+                expandedRowRender: (line) => <FundReconDenominations line={line} />,
+              }}
             />
           </Space>
         )}

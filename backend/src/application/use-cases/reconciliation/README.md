@@ -1,5 +1,12 @@
 # Company-Wide Final Reconciliation
 
+Fund reconciliation (`GET /reconciliation/fund`) also returns the recorded
+`denominations` (denomination, quantity, amount) for USD/VND cash-count lines.
+The sheet popup expands those currencies to show positive bill counts and
+recorded subtotals. Legacy sheets without denomination records are explicitly
+marked as unavailable; no quantities are inferred from fund balances. Other
+currencies remain aggregate quantities. This is read-only historical count data.
+
 Final WU/MG uses the selected branch runs as Journal sources only. It compares
 their rows against all COMPLETED transactions in the operator's company for
 the same date range, provider and Paid Currency. This includes head office and

@@ -81,6 +81,7 @@ export interface FundReconLineDto {
   physicalActual: number;
   variance: number;
   status: 'MATCH' | 'OVERAGE' | 'SHORTAGE';
+  denominations?: Array<{ denomination: number; quantity: number; amount: number }>;
 }
 
 export interface FundReconSheetDto {

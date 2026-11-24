@@ -71,6 +71,7 @@ describe('PrismaReconciliationRepository fund reconciliation', () => {
         physicalActual: 999_000,
         variance: -1_000,
         status: 'SHORTAGE',
+        denominations: [],
       }],
     }));
     expect(result[1]).toEqual(expect.objectContaining({
@@ -80,6 +81,41 @@ describe('PrismaReconciliationRepository fund reconciliation', () => {
       lines: [expect.objectContaining({ currencyCode: 'EUR' })],
     }));
     expect(result.map((sheet) => sheet.id)).not.toContain('count-in-shift');
+  });
+
+  it.each(['USD', 'VND'])('returns recorded %s denominations in descending order without changing sheet totals', async (currency) => {
+    const prisma = { cash_counts: { findMany: jest.fn().mockResolvedValue([count({
+      cash_count_lines: [{
+        currency_code: currency, system_amount: 220, actual_amount: 200, variance: -20,
+        cash_count_denominations: [
+          { denomination: '10', quantity: 0, amount: '0' },
+          { denomination: '100', quantity: 2, amount: '200' },
+        ],
+      }],
+    })]) } };
+    const repository = new PrismaReconciliationRepository(prisma as any, {} as any);
+    const [sheet] = await repository.fundReconciliation('branch-1');
+    expect(prisma.cash_counts.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { status: 'POSTED', branch_id: 'branch-1' },
+      include: expect.objectContaining({ cash_count_lines: expect.objectContaining({
+        select: expect.objectContaining({ cash_count_denominations: expect.objectContaining({ select: { denomination: true, quantity: true, amount: true } }) }),
+      }) }),
+    }));
+    expect(sheet.lines[0]).toEqual({
+      currencyCode: currency, systemBalance: 220, physicalActual: 200, variance: -20, status: 'SHORTAGE',
+      denominations: [{ denomination: 100, quantity: 2, amount: 200 }, { denomination: 10, quantity: 0, amount: 0 }],
+    });
+  });
+
+  it('does not invent denominations for legacy sheets or other currencies', async () => {
+    const prisma = { cash_counts: { findMany: jest.fn().mockResolvedValue([count({ cash_count_lines: [
+      { currency_code: 'USD', system_amount: 100, actual_amount: 100, variance: 0 },
+      { currency_code: 'EUR', system_amount: 50, actual_amount: 50, variance: 0 },
+    ] })]) } };
+    const [sheet] = await new PrismaReconciliationRepository(prisma as any, {} as any).fundReconciliation();
+    expect(sheet.lines[0]).toEqual(expect.objectContaining({ physicalActual: 100, denominations: [] }));
+    expect(sheet.lines[1]).not.toHaveProperty('denominations');
+    expect(sheet.status).toBe('MATCH');
   });
 });
 

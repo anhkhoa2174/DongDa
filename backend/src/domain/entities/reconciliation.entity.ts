@@ -21,6 +21,7 @@ export interface FundReconLine {
   physicalActual: number;
   variance: number;
   status: FundReconStatus;
+  denominations?: Array<{ denomination: number; quantity: number; amount: number }>;
 }
 
 export interface FundReconSheet {
