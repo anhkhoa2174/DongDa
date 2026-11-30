@@ -42,6 +42,17 @@ export interface ReconRunSummary {
   createdAt: Date;
   submittedAt?: Date | null;
   branchName?: string | null;
+  canCancel?: boolean;
+  cancelledAt?: Date | null;
+  cancelledByUserId?: string | null;
+  cancellationReason?: string | null;
+}
+
+export interface CancelBranchRunInput {
+  runId: string;
+  reason: string;
+  userId: string;
+  branchId?: string;
 }
 
 export interface BranchRunForFinal {
@@ -80,6 +91,7 @@ export interface IReconciliationRepository {
   findRun(runId: string): Promise<ReconRunSummary | null>;
   getItems(runId: string): Promise<ReconItem[]>;
   submitBranchRun(provider: 'WU' | 'MG', runId: string, submittedByUserId: string): Promise<ReconRunSummary>;
+  cancelBranchRun(input: CancelBranchRunInput): Promise<ReconRunSummary>;
   listSubmittedBranchRuns(provider: 'WU' | 'MG', branchId?: string): Promise<ReconRunSummary[]>;
   getBranchRunsForFinal(provider: 'WU' | 'MG', runIds: string[], companyUserId?: string): Promise<BranchRunForFinal[]>;
   // F9.1 — đối chiếu quỹ hệ thống vs kiểm quỹ thực tế gần nhất

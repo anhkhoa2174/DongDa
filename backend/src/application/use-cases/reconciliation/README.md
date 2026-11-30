@@ -45,6 +45,63 @@ operator's company cannot be determined.
 
 ## Deployment
 
+### Cancel And Reconcile Again
+
+`POST /reconciliation/branch-runs/:id/cancel` accepts `{ "reason": "..." }`
+(trimmed, required, at most 500 characters). STAFF can cancel only within their
+own branch; ADMIN/MANAGER can cancel within their company; AUDITOR is read-only.
+Only WU/MG BRANCH sheets without a Final consumer or financial posting qualify.
+Legacy pending-upload records (`PEND-*`) are not branch reconciliation sheets.
+
+Cancellation sets `CANCELLED`, `cancelled_at`, `cancelled_by_user_id`, and
+`cancellation_reason`, retaining all rows, submission dates and original results.
+It atomically appends an audit record and notifies the branch and GĐ/KTTH. It
+never modifies transactions, ledger, fund balances or debt states. A repeated
+cancellation returns the original result without replacing metadata or sending
+another notification. Consumed/posted sheets return HTTP 409, even if Final had
+unmatched rows. They remain immutable; another cycle uses a new branch sheet.
+
+Cancellation, branch submission and Final consumption acquire the same
+provider/currency advisory lock. Cancellation then locks and rechecks the sheet;
+Final rechecks source eligibility under its lock before writing. Cancelled
+sheets cannot be submitted, block overlapping replacement periods, or be used
+by a stale Final selection. Failed operations propagate out of the transaction.
+
+On the WU/MG page, open a branch sheet's details and choose **Hủy và đối chiếu
+lại**, then enter a reason. STAFF get the original uploaded Journal rows, date
+range and currency loaded into their form for review and resubmission (including
+empty or duplicate rows; system-only/carried matches are never synthesized).
+GĐ/KTTH cancellation frees the queue and notifies the branch to submit again;
+it does not grant them the STAFF-only branch-run workflow. Cancelled sheets
+remain visible in branch history. API summaries expose `canCancel` and the
+cancellation metadata so consumed sheets have no cancellation action.
+
+Apply migration `20261130120000_cancel_branch_reconciliation` and regenerate
+Prisma Client before starting the updated backend. It adds an enum value,
+nullable cancellation metadata and constraints; no existing rows or financial
+states are rewritten. Deploy the matching frontend to expose the action.
+
+### Monetary Checks
+
+WU/MG money comparisons and totals use exact two-decimal minor units (`BigInt`)
+internally; the public numeric success response is unchanged. Invalid precision,
+nonfinite amounts and amounts/totals that cannot round-trip safely through the
+numeric API return `400 RECONCILIATION_INVALID_AMOUNT`, never silent rounding.
+A one-cent difference is always `AMOUNT_VARIANCE`, not a concurrency error.
+
+Before posting, Final separately validates the MATCHED result invariant and
+compares the locked transaction against the system snapshot. Real changes return
+HTTP 409 with `code: RECONCILIATION_TRANSACTION_CHANGED`, `message`, and
+`conflicts: [{ transactionId, reference, changes: [{ field, before, current }] }]`.
+Fields are status, provider, reference, paidCurrency and amount. Monetary values
+in conflicts are decimal strings (or the invalid stored value); absent fields
+are null. Inconsistent MATCHED results return `RECONCILIATION_RESULT_INVALID`.
+Neither failure posts debts or consumes Journal sources: the existing Prisma
+transaction rolls back. The frontend displays structured conflicts in a paginated
+modal and retains selected runs; older error responses retain their message fallback.
+There is no automatic mutation retry. No migration or backfill is needed for
+these money/error changes.
+
 Apply migration `20261114100000_company_final_reconciliation_history` before
 running the updated backend, then regenerate Prisma Client/build as usual.
 The migration adds provenance only; it does not reconcile, settle, backfill or

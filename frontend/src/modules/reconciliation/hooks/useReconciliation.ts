@@ -43,6 +43,14 @@ export function useCreateFinalRun(provider: 'WU' | 'MG') {
   });
 }
 
+export function useCancelBranchRun() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ runId, reason }: { runId: string; reason: string }) => reconApi.cancelBranchRun(runId, reason),
+    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
 export function useParseJournal() {
   return useMutation({
     mutationFn: ({ provider, file }: { provider: 'WU' | 'MG'; file: File }) =>

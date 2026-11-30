@@ -47,7 +47,7 @@ import { PrismaBankRepository } from './infrastructure/database/repositories/pri
 import { ListBankUseCase, ReceiveFromProviderUseCase, ManageBankAccountUseCase, RecordBankMovementUseCase, InternalBankTransferUseCase, SettleAdvanceCkUseCase, ListAdvancesUseCase } from './application/use-cases/bank/bank.use-cases';
 import { ReconciliationController } from './interfaces/http/controllers/reconciliation.controller';
 import { PrismaReconciliationRepository } from './infrastructure/database/repositories/prisma-reconciliation.repository';
-import { RunReconciliationUseCase, ListReconciliationUseCase, UploadJournalUseCase, ListPendingJournalsUseCase, SubmitBranchRunUseCase, ListSubmittedBranchRunsUseCase, CreateProviderFinalRunUseCase } from './application/use-cases/reconciliation/reconciliation.use-cases';
+import { RunReconciliationUseCase, ListReconciliationUseCase, UploadJournalUseCase, ListPendingJournalsUseCase, SubmitBranchRunUseCase, ListSubmittedBranchRunsUseCase, CreateProviderFinalRunUseCase, CancelBranchRunUseCase } from './application/use-cases/reconciliation/reconciliation.use-cases';
 import { ParseJournalUseCase } from './application/use-cases/reconciliation/parse-journal.use-case';
 import { AuditLogController } from './interfaces/http/controllers/audit-log.controller';
 import { PrismaAuditRepository } from './infrastructure/database/repositories/prisma-audit.repository';
@@ -235,6 +235,7 @@ import { ApprovePendingDebtUseCase } from './application/use-cases/debt/approve-
     UploadJournalUseCase,
     ListPendingJournalsUseCase,
     SubmitBranchRunUseCase,
+    CancelBranchRunUseCase,
     ListSubmittedBranchRunsUseCase,
     CreateProviderFinalRunUseCase,
     ParseJournalUseCase,

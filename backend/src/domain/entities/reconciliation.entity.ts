@@ -4,6 +4,8 @@
 // So khớp GD hệ thống với dòng Journal cuối ngày theo MSKH/Reference.
 // Khóa: code (MSKH cho WU, Reference Number cho MG).
 
+import { equalMoney, moneyFromMinor, moneyToMinor, sumMoney } from './reconciliation-money';
+
 export enum ReconItemStatus {
   MATCHED = 'MATCHED',
   MISSING_IN_SYSTEM = 'MISSING_IN_SYSTEM', // Journal có, hệ thống không
@@ -92,11 +94,9 @@ export function isFullyMatchedReconciliation(result: ReconResult): boolean {
     .filter((item) => item.status === ReconItemStatus.MATCHED && item.transactionId)
     .map((item) => item.transactionId));
   return result.items.every((item) => item.status === ReconItemStatus.MATCHED)
-    && Math.abs(result.varianceTotal) < 0.01
+    && equalMoney(result.varianceTotal, 0)
     && matchedTransactionIds.size === result.items.length;
 }
-
-const EPS = 0.01;
 
 export function normalizeReconciliationCode(code: string): string {
   return String(code ?? '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -118,6 +118,8 @@ export function reconcile(
   journal: JournalRow[],
   options: ReconcileOptions = {},
 ): ReconResult {
+  // Validate even unmatched rows; invalid precision must not silently pass through.
+  [...system, ...journal].forEach((row) => moneyToMinor(row.amount));
   const items: ReconItem[] = [];
   const matchByBranch = options.matchByBranch ?? true;
   const key = (code: string, currency: string, branchId?: string | null) =>
@@ -158,8 +160,8 @@ export function reconcile(
       continue;
     }
     matchedTransactionIds.add(sys.transactionId);
-    const variance = sys.amount - jr.amount;
-    if (Math.abs(variance) < EPS) {
+    const variance = moneyFromMinor(moneyToMinor(sys.amount) - moneyToMinor(jr.amount));
+    if (equalMoney(sys.amount, jr.amount)) {
       items.push({
         status: ReconItemStatus.MATCHED, code, transactionId: sys.transactionId,
         branchId: sys.branchId, currencyCode, systemAmount: sys.amount, journalAmount: jr.amount, varianceAmount: 0,
@@ -199,16 +201,18 @@ export function reconcile(
     }
   }
 
-  const systemTotal = system.reduce((s, x) => s + x.amount, 0);
-  const journalTotal = journal.reduce((s, x) => s + x.amount, 0)
-    + items.filter((item) => item.previousMatchRunId).reduce((sum, item) => sum + item.journalAmount, 0);
+  const systemTotal = sumMoney(system.map((row) => row.amount));
+  const journalTotal = sumMoney([
+    ...journal.map((row) => row.amount),
+    ...items.filter((item) => item.previousMatchRunId).map((item) => item.journalAmount),
+  ]);
   const matchedCount = items.filter((i) => i.status === ReconItemStatus.MATCHED).length;
   const totalCount = items.length;
   return {
     items,
     systemTotal,
     journalTotal,
-    varianceTotal: systemTotal - journalTotal,
+    varianceTotal: moneyFromMinor(moneyToMinor(systemTotal) - moneyToMinor(journalTotal)),
     matchedCount,
     totalCount,
     matchRate: totalCount > 0 ? matchedCount / totalCount : 1,

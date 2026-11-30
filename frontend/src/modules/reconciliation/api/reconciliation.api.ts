@@ -23,6 +23,10 @@ export interface ReconRunDto {
   createdAt: string;
   submittedAt?: string | null;
   branchName?: string | null;
+  canCancel?: boolean;
+  cancelledAt?: string | null;
+  cancelledByUserId?: string | null;
+  cancellationReason?: string | null;
 }
 
 export interface ReconItemDto {
@@ -115,6 +119,8 @@ export const reconApi = {
     httpClient.get<ReconRunDto[]>(`/reconciliation/${provider.toLowerCase()}/submitted-branch-runs`, { params: { branchId } }).then((r) => r.data),
   createFinalRun: (provider: 'WU' | 'MG', branchRunIds: string[]) =>
     httpClient.post<ReconRunDto>(`/reconciliation/${provider.toLowerCase()}/final-runs`, { branchRunIds }).then((r) => r.data),
+  cancelBranchRun: (runId: string, reason: string) =>
+    httpClient.post<ReconRunDto>(`/reconciliation/branch-runs/${runId}/cancel`, { reason }).then((r) => r.data),
   parseJournal: (provider: 'WU' | 'MG', file: File) => {
     const form = new FormData();
     form.append('file', file);

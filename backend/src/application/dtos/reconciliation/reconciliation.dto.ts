@@ -1,8 +1,8 @@
 // DTOs: Đối chiếu Journal
 // Layer: Application
 
-import { IsEnum, IsArray, ValidateNested, IsString, IsNumber, IsOptional, IsUUID, IsDateString, Min, ArrayMinSize, ArrayUnique } from 'class-validator';
-import { Type } from 'class-transformer';
+import { IsEnum, IsArray, ValidateNested, IsString, IsNumber, IsOptional, IsUUID, IsDateString, Min, ArrayMinSize, ArrayUnique, Length } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
 
 export class JournalRowDto {
   @IsString()
@@ -91,4 +91,11 @@ export class CreateFinalReconciliationDto {
   @ArrayUnique()
   @IsUUID('4', { each: true })
   branchRunIds: string[];
+}
+
+export class CancelBranchRunDto {
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
+  @IsString()
+  @Length(1, 500)
+  reason: string;
 }

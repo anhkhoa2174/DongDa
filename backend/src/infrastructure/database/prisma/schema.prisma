@@ -104,6 +104,7 @@ model User {
   reconciliation_runs_reconciliation_runs_approved_by_user_idTousers               reconciliation_runs[]        @relation("reconciliation_runs_approved_by_user_idTousers")
   reconciliation_runs_reconciliation_runs_created_by_user_idTousers                reconciliation_runs[]        @relation("reconciliation_runs_created_by_user_idTousers")
   reconciliation_runs_reconciliation_runs_reviewed_by_user_idTousers               reconciliation_runs[]        @relation("reconciliation_runs_reviewed_by_user_idTousers")
+  cancelled_reconciliation_runs                                                   reconciliation_runs[]        @relation("reconciliation_runs_cancelled_by")
   shifts_shifts_approved_by_user_idTousers                                         shifts[]                     @relation("shifts_approved_by_user_idTousers")
   shifts_shifts_closed_by_user_idTousers                                           shifts[]                     @relation("shifts_closed_by_user_idTousers")
   shifts_shifts_opened_by_user_idTousers                                           shifts[]                     @relation("shifts_opened_by_user_idTousers")
@@ -1152,6 +1153,9 @@ model reconciliation_runs {
   approved_by_user_id                                  String?                        @db.Uuid
   posted_at                                            DateTime?                      @db.Timestamptz(6)
   submitted_at                                         DateTime?                      @db.Timestamptz(6)
+  cancelled_at                                         DateTime?                      @db.Timestamptz(6)
+  cancelled_by_user_id                                 String?                        @db.Uuid
+  cancellation_reason                                 String?                        @db.VarChar(500)
   created_at                                           DateTime                       @default(now()) @db.Timestamptz(6)
   updated_at                                           DateTime                       @default(now()) @db.Timestamptz(6)
   reconciliation_adjustments                           reconciliation_adjustments[]
@@ -1161,6 +1165,7 @@ model reconciliation_runs {
   branches                                             Branch?                        @relation(fields: [branch_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
   users_reconciliation_runs_created_by_user_idTousers  User                           @relation("reconciliation_runs_created_by_user_idTousers", fields: [created_by_user_id], references: [id], onUpdate: NoAction)
   users_reconciliation_runs_reviewed_by_user_idTousers User?                          @relation("reconciliation_runs_reviewed_by_user_idTousers", fields: [reviewed_by_user_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  cancelled_by                                         User?                          @relation("reconciliation_runs_cancelled_by", fields: [cancelled_by_user_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
   final_sources                                        reconciliation_final_sources[] @relation("reconciliation_final_sources_final")
   final_targets                                        reconciliation_final_sources[] @relation("reconciliation_final_sources_branch")
   debt_accounts                                        debt_accounts[]
@@ -1630,6 +1635,7 @@ enum reconciliation_status {
   APPROVED
   POSTED
   REJECTED
+  CANCELLED
 }
 
 enum reconciliation_stage {

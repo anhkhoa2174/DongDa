@@ -193,6 +193,7 @@ describe('PrismaReconciliationRepository.saveRun — nhiều vòng Final cùng n
       where: expect.objectContaining({
         branch_id: 'branch-1',
         submitted_at: { not: null },
+        status: { not: 'CANCELLED' },
         final_targets: { none: {} },
       }),
     }));
@@ -210,13 +211,16 @@ describe('PrismaReconciliationRepository.saveRun — nhiều vòng Final cùng n
     const repository = new PrismaReconciliationRepository(prisma as any, {} as any);
 
     await expect(repository.saveRun(saveRunInput()))
-      .rejects.toThrow('Có bản chi nhánh đã được một lần đối chiếu Final khác sử dụng');
+      .rejects.toThrow('Có bản chi nhánh đã bị hủy hoặc được một lần đối chiếu Final khác sử dụng');
     expect(tx.reconciliation_runs.create).not.toHaveBeenCalled();
   });
 
   it('không chuyển công nợ khi loại tiền khác với dòng Final đã khớp', async () => {
     const tx = {
       $executeRaw: jest.fn().mockResolvedValue(undefined),
+      customer_transactions: { findMany: jest.fn().mockResolvedValue([
+        { id: 'tx-1', status: 'COMPLETED', operation_code: 'WU', wu_transaction_details: { mtcn: '1234567890', paid_currency: 'USD', wu_usd_amount: 100 } },
+      ]) },
       debt_accounts: {
         findMany: jest.fn()
           .mockResolvedValueOnce([{ id: 'debt-1' }])

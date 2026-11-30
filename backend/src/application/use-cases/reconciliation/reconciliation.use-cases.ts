@@ -16,6 +16,18 @@ import { UserRole } from '../../../domain/entities/user.entity';
 import type { RunReconciliationDto } from '../../dtos/reconciliation/reconciliation.dto';
 import { toVietnamBusinessDate } from '../../../infrastructure/database/business-date';
 import { NotificationService } from '../../../infrastructure/notifications/notification.service';
+import { ReconciliationMoneyError } from '../../../domain/entities/reconciliation-money';
+
+function checkedReconcile(...args: Parameters<typeof reconcile>): ReturnType<typeof reconcile> {
+  try {
+    return reconcile(...args);
+  } catch (error) {
+    if (error instanceof ReconciliationMoneyError) {
+      throw new BadRequestException({ code: 'RECONCILIATION_INVALID_AMOUNT', message: error.message });
+    }
+    throw error;
+  }
+}
 
 export interface ReconActor {
   id: string;
@@ -85,7 +97,7 @@ export class RunReconciliationUseCase {
     const providerSystem = await this.repo.listSystemTxByProvider(dto.provider, dateFrom, dateTo, branchId);
     const system = providerSystem.filter((item) => item.currencyCode === currencyCode);
     assertUniqueCompletedReferences(system, dto.provider as 'WU' | 'MG');
-    const result = reconcile(system, rows);
+    const result = checkedReconcile(system, rows);
     annotatePaidCurrencyMismatches(result, providerSystem);
     const run = await this.repo.saveRun({
       provider: dto.provider,
@@ -136,6 +148,25 @@ export class SubmitBranchRunUseCase {
       sourceId: submitted.id,
     }, { roles: ['ADMIN', 'MANAGER'] });
     return submitted;
+  }
+}
+
+@Injectable()
+export class CancelBranchRunUseCase {
+  constructor(@Inject('IReconciliationRepository') private readonly repo: IReconciliationRepository) {}
+
+  async execute(runId: string, reason: string, actor: ReconActor) {
+    if (![UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF].includes(actor.role)) {
+      throw new ForbiddenException('Không có quyền hủy bản đối chiếu chi nhánh');
+    }
+    const trimmedReason = reason.trim();
+    if (!trimmedReason || trimmedReason.length > 500) {
+      throw new BadRequestException('Nhập lý do hủy từ 1 đến 500 ký tự');
+    }
+    return this.repo.cancelBranchRun({
+      runId, reason: trimmedReason, userId: actor.id,
+      branchId: resolveBranchScope(actor),
+    });
   }
 }
 
@@ -193,7 +224,7 @@ export class CreateProviderFinalRunUseCase {
     // Final là đối chiếu toàn công ty. MTCN/Reference đã duy nhất trên các giao
     // dịch COMPLETED, nên Journal của một chi nhánh có thể ghép đúng giao dịch
     // thuộc chi nhánh khác; công nợ vẫn được ghi về chi nhánh của giao dịch gốc.
-    const result = reconcile(system, rows, { matchByBranch: false, preservePreviousMatches: true });
+    const result = checkedReconcile(system, rows, { matchByBranch: false, preservePreviousMatches: true });
     annotatePaidCurrencyMismatches(result, providerSystem);
     const matchedTransactionIds = new Set(result.items
       .filter((item) => item.status === 'MATCHED' && item.transactionId)

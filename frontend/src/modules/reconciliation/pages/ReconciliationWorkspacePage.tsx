@@ -1,26 +1,32 @@
 // Flow Đối chiếu Journal (diagram 4) — nối API thật
 import { useEffect, useMemo, useState } from 'react';
 import {
-  App, Button, Card, Col, DatePicker, Empty, Form, Input, InputNumber, Progress, Row, Select, Space, Table, Tag, Tooltip, Typography, Upload,
+  Alert, App, Button, Card, Col, DatePicker, Empty, Flex, Form, Input, InputNumber, Progress, Row, Select, Space, Table, Tag, Tooltip, Typography, Upload,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   ApartmentOutlined, CheckCircleOutlined, ClockCircleOutlined, FileSearchOutlined,
-  HistoryOutlined, MinusCircleOutlined, PlusOutlined, PlayCircleOutlined, UploadOutlined,
+  HistoryOutlined, MinusCircleOutlined, PlusOutlined, PlayCircleOutlined, UploadOutlined, RedoOutlined,
 } from '@ant-design/icons';
 import { PageScaffold } from '@/shared/components/PageScaffold';
 import { OperationalOverviewCard } from '@/shared/components/OperationalOverviewCard';
 import {
   useReconItems, useReconRuns, useRunReconciliation, useParseJournal,
-  useSubmittedBranchRuns, useCreateFinalRun,
+  useSubmittedBranchRuns, useCreateFinalRun, useCancelBranchRun,
 } from '../hooks/useReconciliation';
 import type { JournalRowInput, ReconItemDto, ReconRunDto } from '../api/reconciliation.api';
+import { reconApi } from '../api/reconciliation.api';
 import { useBranches } from '@/shared/hooks/useBranches';
 import { useAuthStore } from '@/modules/auth/model/auth.store';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 import { formatNumber, numberInputFormatter, numberInputParser } from '@/shared/utils/formatters';
 import { getApiErrorMessage } from '@/shared/utils/errors';
+import { getReconciliationConflicts } from '../model/reconciliation-conflicts';
+import type { ReconciliationConflict } from '../model/reconciliation-conflicts';
+import { ReconciliationConflictModal } from '../components/ReconciliationConflictModal';
+import { CancelBranchRunModal } from '../components/CancelBranchRunModal';
+import { journalRowsForRetry } from '../model/branch-run-retry';
 import { DATE_INPUT_FORMAT, DATE_INPUT_PLACEHOLDER } from '@/shared/utils/datePicker';
 
 const money = (n: number) => formatNumber(n, 2);
@@ -68,6 +74,11 @@ export function ReconciliationWorkspacePage({ provider }: { provider: 'WU' | 'MG
   const createFinal = useCreateFinalRun(provider);
   const { data: submittedBranchRuns = [] } = useSubmittedBranchRuns(provider, undefined, !isBranchUser);
   const [selectedBranchRunIds, setSelectedBranchRunIds] = useState<string[]>([]);
+  const [conflicts, setConflicts] = useState<ReconciliationConflict[]>([]);
+  const cancelBranchRun = useCancelBranchRun();
+  const [cancellationTarget, setCancellationTarget] = useState<ReconRunDto | null>(null);
+  const [cancelledRun, setCancelledRun] = useState<ReconRunDto | null>(null);
+  const [cancelling, setCancelling] = useState(false);
   const branchOptions = useMemo(
     () => branches
       .filter((branch) => branch.type !== 'HEAD_OFFICE')
@@ -87,6 +98,8 @@ export function ReconciliationWorkspacePage({ provider }: { provider: 'WU' | 'MG
   useEffect(() => {
     setSelectedRun(null);
     setSelectedBranchRunIds([]);
+    setCancelledRun(null);
+    setCancellationTarget(null);
   }, [provider]);
 
   // Upload file WU/MG Journal -> parse -> đổ vào danh sách dòng để KTTH rà lại.
@@ -159,6 +172,7 @@ export function ReconciliationWorkspacePage({ provider }: { provider: 'WU' | 'MG
   };
 
   const onCreateFinal = async () => {
+    setConflicts([]);
     try {
       const finalRun = await createFinal.mutateAsync(selectedBranchRunIds);
       setSelectedBranchRunIds([]);
@@ -175,7 +189,39 @@ export function ReconciliationWorkspacePage({ provider }: { provider: 'WU' | 'MG
         );
       }
     } catch (error: unknown) {
-      message.error(getApiErrorMessage(error, 'Tạo bản đối chiếu cuối thất bại'));
+      const changes = getReconciliationConflicts(error);
+      if (changes) setConflicts(changes);
+      else message.error(getApiErrorMessage(error, 'Tạo bản đối chiếu cuối thất bại'));
+    }
+  };
+
+  const onCancelBranchRun = async (reason: string) => {
+    if (!cancellationTarget || cancelling) return;
+    const target = cancellationTarget;
+    setCancelling(true);
+    try {
+      // Fetch immutable Journal evidence before cancelling so a read failure leaves the waiting sheet intact.
+      const retryItems = isBranchUser ? await reconApi.items(target.id) : [];
+      const cancelled = await cancelBranchRun.mutateAsync({ runId: target.id, reason });
+      setCancelledRun(cancelled);
+      setSelectedBranchRunIds((ids) => ids.filter((id) => id !== target.id));
+      setCancellationTarget(null);
+      if (isBranchUser) {
+        form.setFieldsValue({
+          businessPeriod: [dayjs(target.dateFrom), dayjs(target.dateTo)],
+          branchId: ownBranchId,
+          emptyCurrency: target.currencyCode as 'USD' | 'VND',
+          rows: journalRowsForRetry(target, retryItems),
+        });
+        form.scrollToField('businessPeriod', { behavior: 'smooth', block: 'center' });
+        message.success('Đã hủy bản cũ và nạp Journal vào form. Rà lại thông tin rồi đối chiếu và gửi bản mới.');
+      } else {
+        message.success('Đã hủy bản chi nhánh. Chi nhánh có thể đối chiếu và gửi bản mới.');
+      }
+    } catch (error: unknown) {
+      message.error(getApiErrorMessage(error, 'Không thể hủy bản đối chiếu'));
+    } finally {
+      setCancelling(false);
     }
   };
 
@@ -188,6 +234,7 @@ export function ReconciliationWorkspacePage({ provider }: { provider: 'WU' | 'MG
           <Typography.Text type="secondary" className="text-xs!">
             {runPeriodLabel(row)} · {row.currencyCode}
           </Typography.Text>
+          {row.status === 'CANCELLED' && <Tag color="default">Đã hủy</Tag>}
         </div>
       ),
     },
@@ -238,7 +285,7 @@ export function ReconciliationWorkspacePage({ provider }: { provider: 'WU' | 'MG
   const selectedBranchRuns = submittedBranchRuns.filter((item) => selectedBranchRunIds.includes(item.id));
   const selectionAnchor = selectedBranchRuns[0];
   const visibleRuns = runs.filter((item) => item.stage === (isBranchUser ? 'BRANCH' : 'FINAL'));
-  const selectedRunSummary = [...submittedBranchRuns, ...runs].find((item) => item.id === selectedRun);
+  const selectedRunSummary = [...(cancelledRun ? [cancelledRun] : []), ...submittedBranchRuns, ...runs].find((item) => item.id === selectedRun);
   const matchedItems = items.filter((item) => item.status === 'MATCHED').length;
   const varianceItems = items.length - matchedItems;
   const latestRun = visibleRuns[0];
@@ -460,9 +507,28 @@ export function ReconciliationWorkspacePage({ provider }: { provider: 'WU' | 'MG
                 <Tag>{selectedRunSummary.currencyCode}</Tag>
                 {selectedRunSummary.stage === 'FINAL' && <Tag color="gold">Toàn công ty</Tag>}
                 <Tag color={varianceItems === 0 ? 'green' : 'orange'}>{matchedItems}/{items.length} khớp</Tag>
+                {selectedRunSummary.status === 'CANCELLED' && <Tag>Đã hủy</Tag>}
               </Space>
             ) : null}
           >
+            {canRun && selectedRunSummary?.canCancel && (
+              <Flex justify="flex-end" wrap style={{ marginBottom: 12 }}>
+                <Button
+                  danger
+                  icon={<RedoOutlined />}
+                  disabled={createFinal.isPending || cancelling}
+                  onClick={() => setCancellationTarget(selectedRunSummary)}
+                >Hủy và đối chiếu lại</Button>
+              </Flex>
+            )}
+            {selectedRunSummary?.status === 'CANCELLED' && (
+              <Alert
+                type="info"
+                showIcon
+                message="Bản đối chiếu đã hủy, không được sử dụng cho Final"
+                description={`${selectedRunSummary.cancellationReason ?? ''}${selectedRunSummary.cancelledAt ? ` · ${dayjs(selectedRunSummary.cancelledAt).format('HH:mm DD/MM/YYYY')}` : ''}`}
+              />
+            )}
             {selectedRun ? (
               <Table<ReconItemDto>
                 rowKey={(row) => `${row.code}-${row.status}-${row.transactionId ?? ''}`}
@@ -499,6 +565,16 @@ export function ReconciliationWorkspacePage({ provider }: { provider: 'WU' | 'MG
           </Card>
         </Col>
       </Row>
+      <ReconciliationConflictModal conflicts={conflicts} onClose={() => setConflicts([])} />
+      {cancellationTarget && (
+        <CancelBranchRunModal
+          key={cancellationTarget.id}
+          run={cancellationTarget}
+          pending={cancelling}
+          onClose={() => setCancellationTarget(null)}
+          onConfirm={onCancelBranchRun}
+        />
+      )}
     </PageScaffold>
   );
 }

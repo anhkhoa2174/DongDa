@@ -12,7 +12,7 @@
 
 import {
   Controller, Post, Get, Body, Param, Query, UseGuards, Request,
-  UseInterceptors, UploadedFile, BadRequestException,
+  UseInterceptors, UploadedFile, BadRequestException, ParseUUIDPipe,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
@@ -20,10 +20,10 @@ import { RolesGuard, Roles } from '../guards/roles.guard';
 import { UserRole } from '../../../domain/entities/user.entity';
 import {
   RunReconciliationUseCase, ListReconciliationUseCase, ReconActor, UploadJournalUseCase, ListPendingJournalsUseCase,
-  SubmitBranchRunUseCase, ListSubmittedBranchRunsUseCase, CreateProviderFinalRunUseCase,
+  SubmitBranchRunUseCase, ListSubmittedBranchRunsUseCase, CreateProviderFinalRunUseCase, CancelBranchRunUseCase,
 } from '../../../application/use-cases/reconciliation/reconciliation.use-cases';
 import { ParseJournalUseCase } from '../../../application/use-cases/reconciliation/parse-journal.use-case';
-import { RunReconciliationDto, SubmitPendingJournalDto, RejectPendingJournalDto, CreateFinalReconciliationDto } from '../../../application/dtos/reconciliation/reconciliation.dto';
+import { RunReconciliationDto, SubmitPendingJournalDto, RejectPendingJournalDto, CreateFinalReconciliationDto, CancelBranchRunDto } from '../../../application/dtos/reconciliation/reconciliation.dto';
 
 @Controller('reconciliation')
 @UseGuards(JwtAuthGuard)
@@ -37,6 +37,7 @@ export class ReconciliationController {
     private readonly submitBranchRun: SubmitBranchRunUseCase,
     private readonly listSubmittedRuns: ListSubmittedBranchRunsUseCase,
     private readonly createFinalRun: CreateProviderFinalRunUseCase,
+    private readonly cancelBranchRun: CancelBranchRunUseCase,
   ) {}
 
   @Get('runs')
@@ -55,6 +56,13 @@ export class ReconciliationController {
   @Roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.AUDITOR, UserRole.STAFF)
   items(@Request() req: any, @Param('id') id: string) {
     return this.listRecon.items(actorOf(req), id);
+  }
+
+  @Post('branch-runs/:id/cancel')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF)
+  cancelBranch(@Request() req: any, @Param('id', new ParseUUIDPipe()) id: string, @Body() dto: CancelBranchRunDto) {
+    return this.cancelBranchRun.execute(id, dto.reason, actorOf(req));
   }
 
   // F9.1 — Đối chiếu quỹ: tồn hệ thống vs kiểm quỹ thực tế gần nhất (KTTH/GĐ/kiểm toán)
