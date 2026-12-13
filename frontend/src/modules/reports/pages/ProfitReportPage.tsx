@@ -212,10 +212,11 @@ export function ProfitReportPage() {
               children: (
                 <>
                   <Space className="mb-3" wrap>
-                    <Segmented
+                    <Select
+                      className="min-w-48"
                       value={typeFilter}
-                      onChange={(value) => setTypeFilter(value as ProfitTxType | 'ALL')}
-                      options={[{ value: 'ALL', label: 'Tất cả' }, ...TYPE_ORDER.map((t) => ({ value: t, label: TYPE_LABELS[t] }))]}
+                      onChange={setTypeFilter}
+                      options={[{ value: 'ALL', label: 'Tất cả loại GD' }, ...TYPE_ORDER.map((t) => ({ value: t, label: TYPE_LABELS[t] }))]}
                     />
                     <Space>
                       <Switch checked={lossOnly} onChange={setLossOnly} />

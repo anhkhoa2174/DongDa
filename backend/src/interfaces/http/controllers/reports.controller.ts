@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { IsArray, IsDateString, IsIn, IsOptional, IsString, IsUUID } from 'class-validator';
-import { Transform } from 'class-transformer';
 import * as XLSX from 'xlsx';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { RolesGuard, Roles } from '../guards/roles.guard';
@@ -18,6 +17,7 @@ import { buildWuPayoutReportModel, buildProviderLedgerModel } from '../../../app
 import { buildPdfBuffer } from '../../../application/use-cases/reports/build-pdf';
 import { GetProfitReportUseCase } from '../../../application/use-cases/reports/get-profit-report.use-case';
 import { buildProfitReportModel } from '../../../application/use-cases/reports/profit-report-model';
+import { ProfitReportQueryDto } from '../../../application/dtos/reports/profit-report.dto';
 import { IReportsRepository } from '../../../domain/repositories/reports.repository';
 import { NotificationService } from '../../../infrastructure/notifications/notification.service';
 
@@ -56,22 +56,6 @@ class GenerateReportDto {
   @IsArray()
   @IsString({ each: true })
   columns?: string[];
-}
-
-// Báo cáo lợi nhuận: branchIds nhận "a,b,c" hoặc lặp tham số; bỏ trống = toàn hệ thống.
-class ProfitReportQueryDto {
-  @IsOptional()
-  @Transform(({ value }) => (Array.isArray(value) ? value : String(value).split(','))
-    .map((v: string) => v.trim()).filter(Boolean))
-  @IsArray()
-  @IsUUID('all', { each: true })
-  branchIds?: string[];
-
-  @IsDateString()
-  dateFrom!: string;
-
-  @IsDateString()
-  dateTo!: string;
 }
 
 @Controller('reports')
