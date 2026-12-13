@@ -11,6 +11,9 @@ import {
   CompanyDashboard,
   DashboardOperations,
   IReportsRepository,
+  ProfitFilter,
+  ProfitSources,
+  ProfitSourceTx,
   ProviderStat,
   ReportFilter,
   TxStats,
@@ -202,6 +205,82 @@ export class PrismaReportsRepository implements IReportsRepository {
       dateFrom: dayKey(dateFrom),
       dateTo: dayKey(this.addUtcDays(dateToExclusive, -1)),
       days: out,
+    };
+  }
+
+  async profitSources(filter: ProfitFilter): Promise<ProfitSources> {
+    const branchWhere = filter.branchIds?.length ? { branch_id: { in: filter.branchIds } } : {};
+    const include = {
+      branches: { select: { id: true, code: true, name: true } },
+      wu_transaction_details: true,
+      mg_transaction_details: true,
+      fx_transaction_details: true,
+      domestic_transfer_details: true,
+    } as const;
+    const order = [{ business_date: 'asc' as const }, { created_at: 'asc' as const }];
+    const [transactions, history, centralLines, buyRates] = await Promise.all([
+      this.prisma.customer_transactions.findMany({
+        where: {
+          ...branchWhere,
+          status: 'COMPLETED',
+          operation_code: { in: ['WU', 'MG', 'FX', 'DOMESTIC_TRANSFER'] },
+          business_date: { gte: filter.dateFrom, lt: filter.dateToExclusive },
+        },
+        include,
+        orderBy: order,
+      }),
+      // Không chặn theo cuối kỳ: lô nhập trong kỳ có thể được đổi sau đó — lãi ghi về GD nguồn.
+      this.prisma.customer_transactions.findMany({
+        where: { status: 'COMPLETED', operation_code: { in: ['WU', 'MG', 'FX'] } },
+        include,
+        orderBy: [{ created_at: 'asc' }],
+      }),
+      // Phiếu quy đổi Quỹ Chung (convertCentralFund): entry_no LE-QDA-..., dòng ngoại tệ; bỏ bút toán đã bị đảo.
+      this.prisma.ledger_lines.findMany({
+        where: {
+          currency_code: { not: 'VND' },
+          ledger_entries: {
+            entry_no: { startsWith: 'LE-QDA-' },
+            status: 'POSTED',
+            reversed_entry_id: null,
+            other_ledger_entries: { none: {} },
+          },
+        },
+        include: {
+          ledger_entries: {
+            select: {
+              entry_no: true, business_date: true, posted_at: true, created_at: true,
+              branches: { select: { id: true, code: true, name: true } },
+            },
+          },
+        },
+      }),
+      this.prisma.exchange_rates.findMany({
+        where: { rate_type: 'FX_BUY', provider: 'INTERNAL', to_currency: 'VND', status: 'ACTIVE' },
+        select: { from_currency: true, rate: true },
+        orderBy: { effective_from: 'desc' },
+      }),
+    ]);
+    const currentBuyRates: Record<string, number> = {};
+    for (const r of buyRates) currentBuyRates[String(r.from_currency)] ??= Number(r.rate);
+    return {
+      transactions: transactions.map(toProfitSourceTx),
+      history: history.map(toProfitSourceTx),
+      centralConversions: centralLines.map((line) => {
+        const entry = line.ledger_entries;
+        return {
+          id: line.id,
+          voucherNo: entry.entry_no.replace(/^LE-/, ''),
+          branch: entry.branches,
+          businessDate: entry.business_date,
+          postedAt: entry.posted_at ?? entry.created_at,
+          isBuy: line.direction === 'DEBIT',
+          currency: String(line.currency_code),
+          amount: Number(line.amount),
+          vndAmount: Number(line.base_amount_vnd),
+        };
+      }),
+      currentBuyRates,
     };
   }
 
@@ -667,4 +746,62 @@ export class PrismaReportsRepository implements IReportsRepository {
   private addUtcDays(date: Date, days: number): Date {
     return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + days));
   }
+}
+
+function toProfitSourceTx(row: any): ProfitSourceTx {
+  const base: ProfitSourceTx = {
+    id: row.id,
+    transactionNo: row.transaction_no,
+    operationCode: row.operation_code,
+    branch: { id: row.branches.id, code: row.branches.code, name: row.branches.name },
+    businessDate: row.business_date,
+    createdAt: row.created_at,
+    customerName: row.customer_name ?? null,
+  };
+  const wu = row.wu_transaction_details;
+  if (row.operation_code === 'WU' && wu) {
+    base.wu = {
+      mtcn: wu.mtcn,
+      wuUsdAmount: Number(wu.wu_usd_amount),
+      wuVndAmount: Number(wu.wu_vnd_amount),
+      wuRate: Number(wu.wu_rate),
+      appliedRate: Number(wu.applied_rate),
+      receivedUsd: Number(wu.received_usd ?? 0),
+      receivedVnd: Number(wu.received_vnd ?? 0),
+      deductionVnd: Number(wu.deduction_vnd ?? 0),
+      paidCurrency: wu.paid_currency,
+      payoutCurrency: wu.payout_currency,
+    };
+  }
+  const mg = row.mg_transaction_details;
+  if (row.operation_code === 'MG' && mg) {
+    base.mg = {
+      referenceNo: mg.reference_no,
+      mgUsdAmount: Number(row.amount),
+      mgVndAmount: Number(row.vnd_amount),
+      systemRate: Number(mg.system_rate),
+      appliedRate: Number(mg.applied_rate),
+      receivedUsd: Number(mg.received_usd ?? 0),
+      receivedVnd: Number(mg.received_vnd ?? 0),
+      deductionVnd: Number(mg.deduction_vnd ?? 0),
+      paidCurrency: mg.paid_currency,
+      payoutCurrency: mg.payout_currency,
+    };
+  }
+  const fx = row.fx_transaction_details;
+  if (row.operation_code === 'FX' && fx) {
+    base.fx = {
+      isBuy: fx.is_buy,
+      currency: String(fx.fx_currency),
+      amount: Number(fx.fx_amount),
+      rate: Number(fx.rate),
+      vndAmount: Number(row.vnd_amount),
+      deductionVnd: Number(fx.deduction_vnd ?? 0),
+    };
+  }
+  const dt = row.domestic_transfer_details;
+  if (row.operation_code === 'DOMESTIC_TRANSFER' && dt) {
+    base.domestic = { transferType: dt.transfer_type, amount: Number(row.amount), fee: Number(dt.fee ?? 0) };
+  }
+  return base;
 }

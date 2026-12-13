@@ -56,6 +56,7 @@ import { AuditInterceptor } from './interfaces/http/interceptors/audit.intercept
 import { ReportsController } from './interfaces/http/controllers/reports.controller';
 import { PrismaReportsRepository } from './infrastructure/database/repositories/prisma-reports.repository';
 import { GetSummaryUseCase } from './application/use-cases/reports/get-summary.use-case';
+import { GetProfitReportUseCase } from './application/use-cases/reports/get-profit-report.use-case';
 import { ShiftController } from './interfaces/http/controllers/shift.controller';
 import { PrismaShiftRepository } from './infrastructure/database/repositories/prisma-shift.repository';
 import { OpenShiftUseCase, CloseShiftUseCase, CurrentShiftUseCase, RecordInShiftCashCountUseCase } from './application/use-cases/shift/shift.use-cases';
@@ -243,6 +244,7 @@ import { ApprovePendingDebtUseCase } from './application/use-cases/debt/approve-
     ListAuditUseCase,
 
     GetSummaryUseCase,
+    GetProfitReportUseCase,
 
     GetBranchMonitoringUseCase,
 

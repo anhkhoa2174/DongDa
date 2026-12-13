@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { IsArray, IsDateString, IsIn, IsOptional, IsString, IsUUID } from 'class-validator';
+import { Transform } from 'class-transformer';
 import * as XLSX from 'xlsx';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { RolesGuard, Roles } from '../guards/roles.guard';
@@ -15,6 +16,8 @@ import { buildReportModel, type ReportModel } from '../../../application/use-cas
 import { buildCashBookModel, normalizeCashBookColumns } from '../../../application/use-cases/reports/cashbook-model';
 import { buildWuPayoutReportModel, buildProviderLedgerModel } from '../../../application/use-cases/reports/provider-ledger-model';
 import { buildPdfBuffer } from '../../../application/use-cases/reports/build-pdf';
+import { GetProfitReportUseCase } from '../../../application/use-cases/reports/get-profit-report.use-case';
+import { buildProfitReportModel } from '../../../application/use-cases/reports/profit-report-model';
 import { IReportsRepository } from '../../../domain/repositories/reports.repository';
 import { NotificationService } from '../../../infrastructure/notifications/notification.service';
 
@@ -55,6 +58,22 @@ class GenerateReportDto {
   columns?: string[];
 }
 
+// Báo cáo lợi nhuận: branchIds nhận "a,b,c" hoặc lặp tham số; bỏ trống = toàn hệ thống.
+class ProfitReportQueryDto {
+  @IsOptional()
+  @Transform(({ value }) => (Array.isArray(value) ? value : String(value).split(','))
+    .map((v: string) => v.trim()).filter(Boolean))
+  @IsArray()
+  @IsUUID('all', { each: true })
+  branchIds?: string[];
+
+  @IsDateString()
+  dateFrom!: string;
+
+  @IsDateString()
+  dateTo!: string;
+}
+
 @Controller('reports')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.AUDITOR)
@@ -62,6 +81,7 @@ export class ReportsController {
   constructor(
     private readonly getSummary: GetSummaryUseCase,
     private readonly notifications: NotificationService,
+    private readonly getProfitReport: GetProfitReportUseCase,
     @Inject('IReportsRepository') private readonly reports: IReportsRepository,
   ) {}
 
@@ -131,6 +151,30 @@ export class ReportsController {
 
     // PREVIEW: trả JSON đúng theo loại báo cáo (không còn trả cùng một cục).
     return { reportType: dto.reportType, format: dto.format, generatedAt, title: model.title, sheets: model.sheets };
+  }
+
+  @Get('profit')
+  profit(@Query() query: ProfitReportQueryDto) {
+    return this.getProfitReport.execute(query);
+  }
+
+  @Get('profit/export')
+  async profitExport(@Query() query: ProfitReportQueryDto, @Res({ passthrough: true }) res: Response) {
+    const report = await this.getProfitReport.execute(query);
+    const branchLabel = report.branchIds.length
+      ? report.byBranch.map((b) => b.branchCode).join(', ') || `${report.branchIds.length} chi nhánh`
+      : 'Toàn hệ thống';
+    const model = buildProfitReportModel(report, branchLabel, new Date().toISOString());
+    const wb = XLSX.utils.book_new();
+    for (const sheet of model.sheets) {
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sheet.aoa), sheet.name.slice(0, 31));
+    }
+    const buffer: Buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="loi-nhuan-${query.dateFrom}_${query.dateTo}.xlsx"`,
+    });
+    return new StreamableFile(buffer);
   }
 
   // Dùng chung cho cả Dashboard và Báo cáo tổng hợp

@@ -133,7 +133,86 @@ export interface CompanyDashboard {
   ratesUpdatedAt: Date | null;
 }
 
+// ---- Báo cáo lợi nhuận: dữ liệu thô, use-case tự tính lãi (domain/services/profit.ts) ----
+export interface ProfitSourceTx {
+  id: string;
+  transactionNo: string;
+  operationCode: 'WU' | 'MG' | 'FX' | 'DOMESTIC_TRANSFER';
+  branch: { id: string; code: string; name: string };
+  businessDate: Date;
+  createdAt: Date;
+  customerName: string | null;
+  wu?: {
+    mtcn: string;
+    wuUsdAmount: number;
+    wuVndAmount: number;
+    wuRate: number;
+    appliedRate: number;
+    receivedUsd: number;
+    receivedVnd: number;
+    deductionVnd: number;
+    paidCurrency: 'USD' | 'VND';
+    payoutCurrency: 'USD' | 'VND';
+  };
+  mg?: {
+    referenceNo: string;
+    mgUsdAmount: number;
+    mgVndAmount: number;
+    systemRate: number;
+    appliedRate: number;
+    receivedUsd: number;
+    receivedVnd: number;
+    deductionVnd: number;
+    paidCurrency: 'USD' | 'VND';
+    payoutCurrency: 'USD' | 'VND';
+  };
+  fx?: {
+    isBuy: boolean;
+    currency: string;
+    amount: number;
+    rate: number;
+    vndAmount: number;
+    deductionVnd: number;
+  };
+  domestic?: {
+    transferType: string;
+    amount: number;
+    fee: number;
+  };
+}
+
+// Phiếu quy đổi Quỹ Chung (Hội sở) — mỗi dòng ngoại tệ của phiếu.
+export interface CentralConversionLine {
+  id: string;
+  voucherNo: string;
+  branch: { id: string; code: string; name: string };
+  businessDate: Date;
+  postedAt: Date;
+  isBuy: boolean; // true = Quỹ Chung mua ngoại tệ (nhập lô), false = bán (đổi ra VND)
+  currency: string;
+  amount: number;
+  vndAmount: number; // VND thực chi / thực thu (sau khấu trừ)
+}
+
+export interface ProfitSources {
+  // GD WU/MG/FX/chuyển tiền COMPLETED trong kỳ, đúng chi nhánh lọc.
+  transactions: ProfitSourceTx[];
+  // Toàn bộ GD WU/MG/FX COMPLETED (mọi chi nhánh, mọi thời điểm) — dựng lô ngoại tệ và các lần đổi.
+  history: ProfitSourceTx[];
+  // Toàn bộ phiếu quy đổi Quỹ Chung đã POSTED.
+  centralConversions: CentralConversionLine[];
+  // Tỷ giá FX_BUY đang ACTIVE theo loại tiền — tạm tính phần ngoại tệ chưa đổi.
+  currentBuyRates: Record<string, number>;
+}
+
+export interface ProfitFilter {
+  branchIds?: string[];
+  dateFrom: Date;
+  dateToExclusive: Date;
+}
+
 export interface IReportsRepository {
+  profitSources(filter: ProfitFilter): Promise<ProfitSources>;
   // Sổ thu chi hằng ngày của 1 chi nhánh trong khoảng ngày (mỗi ngày 1 nhóm, tồn chạy dần).
   dailyCashBook(branchId: string, dateFrom: Date, dateToExclusive: Date): Promise<CashBook>;
   txStats(filter?: ReportFilter): Promise<TxStats>;
