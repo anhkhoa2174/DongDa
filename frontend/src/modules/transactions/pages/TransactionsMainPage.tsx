@@ -28,6 +28,7 @@ import {
   Space,
   Statistic,
   Table,
+  Tabs,
   Tag,
   Typography,
   theme,
@@ -43,6 +44,8 @@ import { DailySummaryCard } from '@/shared/components/DailySummaryCard';
 import { DailySummaryModal } from '@/shared/components/DailySummaryModal';
 import { BannerSurface } from '@/shared/components/BannerSurface';
 import { SectionContainer } from '@/shared/components/SectionContainer';
+import { TransactionDraftList } from '../components/TransactionDraftList';
+import { useMyTransactionDrafts } from '../hooks/useTransactionDraft';
 import { getApiErrorMessage } from '@/shared/utils/errors';
 import {
   formatDateTime,
@@ -639,6 +642,7 @@ export function TransactionsMainPage() {
   ];
 
   const canCreate = access.canCreate || isUiTestMode;
+  const myDrafts = useMyTransactionDrafts();
   const activeShiftCode = currentShift?.code;
   const shiftTransactions = activeShiftCode
     ? transactions.filter((transaction) => transaction.shiftCode === activeShiftCode)
@@ -756,86 +760,106 @@ export function TransactionsMainPage() {
       )}
     >
       <Flex vertical gap={token.marginLG}>
-        <SectionContainer
-          title="Giao dịch theo ngày"
-          extra={<Tag>{dailyGroups.length} ngày · {filteredTransactions.length} giao dịch</Tag>}
-          tone="subtle"
-          styles={{ body: { padding: token.padding } }}
-        >
-          <Row gutter={[12, 12]} className="mb-4">
-            <Col xs={24} sm={12} lg={6}>
-              <DatePicker.RangePicker
-                className="w-full"
-                format={DATE_INPUT_FORMAT}
-                placeholder={DATE_RANGE_PLACEHOLDERS}
-                value={dateRange}
-                onChange={(dates) => setDateRange(dates as [Dayjs | null, Dayjs | null] | null)}
-              />
-            </Col>
-            <Col xs={24} sm={12} lg={5}>
-              <Select
-                className="w-full"
-                value={isControlUser ? branchFilter : scopedBranchId ?? 'ALL'}
-                disabled={!isControlUser}
-                onChange={setBranchFilter}
-                options={[{ value: 'ALL', label: isControlUser ? 'Tất cả chi nhánh' : user?.branchName ?? 'Chi nhánh hiện tại' }, ...branchOptions]}
-              />
-            </Col>
-            <Col xs={24} sm={12} lg={5}>
-              <Select
-                className="w-full"
-                value={sourceFilter}
-                onChange={(value: 'ALL' | TransactionSource) => setSourceFilter(value)}
-                options={[{ value: 'ALL', label: 'Tất cả loại GD' }, ...Object.entries(sourceMeta).map(([value, meta]) => ({ value, label: meta.label }))]}
-              />
-            </Col>
-            <Col xs={24} sm={12} lg={4}>
-              <Select
-                className="w-full"
-                value={currencyFilter}
-                onChange={setCurrencyFilter}
-                options={[
-                  { value: 'ALL', label: 'Tất cả nhóm tiền' },
-                  { value: 'USD', label: 'Giá trị USD' },
-                  { value: 'VND', label: 'VND và ngoại tệ khác' },
-                ]}
-              />
-            </Col>
-            <Col xs={24} lg={4}>
-              <Button className="w-full" icon={<ReloadOutlined />} onClick={clearFilters}>Xóa bộ lọc</Button>
-            </Col>
-          </Row>
-          {isError ? <Alert
-            type="error" showIcon message="Không tải được đầy đủ danh sách giao dịch"
-            action={<Button onClick={() => void Promise.all([refetchWu(), refetchMg(), refetchFx(), refetchDomestic()])}>Thử lại</Button>}
-          /> : <List
-            loading={isLoading}
-            split={false}
-            dataSource={dailyGroups}
-            locale={{ emptyText: 'Không có giao dịch trong phạm vi đã chọn' }}
-            pagination={{ defaultPageSize: 10, hideOnSinglePage: true, showTotal: (total) => `${total} ngày giao dịch` }}
-            renderItem={(group) => <List.Item key={group.day} style={{ display: 'block', padding: `${token.paddingXS}px 0` }}>
-              <DailySummaryCard
-                date={dayjs(group.day).format('DD/MM/YYYY')}
-                count={group.records.length}
-                countLabel="giao dịch"
-                metrics={[
-                  {
-                    label: 'Số lượng theo loại', value: <Space wrap size={[token.marginXS, token.marginXXS]}>
-                      <Tag>WU: {group.summary.counts.WU}</Tag>
-                      <Tag>MG: {group.summary.counts.MG}</Tag>
-                      <Tag>Ngoại tệ: {group.summary.counts.FX}</Tag>
-                      <Tag>Chuyển tiền: {group.summary.counts.DOMESTIC}</Tag>
-                    </Space>
-                  },
-                  { label: 'Giá trị USD', value: formatUsd(group.summary.usd) },
-                  { label: 'Giá trị VND', value: formatVnd(group.summary.vnd) },
-                ]}
-                onClick={() => setSelectedDay(group.day)}
-              />
-            </List.Item>}
-          />}
-        </SectionContainer>
+        <Tabs
+          defaultActiveKey="transactions"
+          items={[
+            {
+              key: 'transactions',
+              label: 'Giao dịch',
+              children: (
+            <SectionContainer
+              title="Giao dịch theo ngày"
+              extra={<Tag>{dailyGroups.length} ngày · {filteredTransactions.length} giao dịch</Tag>}
+              tone="subtle"
+              styles={{ body: { padding: token.padding } }}
+            >
+              <Row gutter={[12, 12]} className="mb-4">
+                <Col xs={24} sm={12} lg={6}>
+                  <DatePicker.RangePicker
+                    className="w-full"
+                    format={DATE_INPUT_FORMAT}
+                    placeholder={DATE_RANGE_PLACEHOLDERS}
+                    value={dateRange}
+                    onChange={(dates) => setDateRange(dates as [Dayjs | null, Dayjs | null] | null)}
+                  />
+                </Col>
+                <Col xs={24} sm={12} lg={5}>
+                  <Select
+                    className="w-full"
+                    value={isControlUser ? branchFilter : scopedBranchId ?? 'ALL'}
+                    disabled={!isControlUser}
+                    onChange={setBranchFilter}
+                    options={[{ value: 'ALL', label: isControlUser ? 'Tất cả chi nhánh' : user?.branchName ?? 'Chi nhánh hiện tại' }, ...branchOptions]}
+                  />
+                </Col>
+                <Col xs={24} sm={12} lg={5}>
+                  <Select
+                    className="w-full"
+                    value={sourceFilter}
+                    onChange={(value: 'ALL' | TransactionSource) => setSourceFilter(value)}
+                    options={[{ value: 'ALL', label: 'Tất cả loại GD' }, ...Object.entries(sourceMeta).map(([value, meta]) => ({ value, label: meta.label }))]}
+                  />
+                </Col>
+                <Col xs={24} sm={12} lg={4}>
+                  <Select
+                    className="w-full"
+                    value={currencyFilter}
+                    onChange={setCurrencyFilter}
+                    options={[
+                      { value: 'ALL', label: 'Tất cả nhóm tiền' },
+                      { value: 'USD', label: 'Giá trị USD' },
+                      { value: 'VND', label: 'VND và ngoại tệ khác' },
+                    ]}
+                  />
+                </Col>
+                <Col xs={24} lg={4}>
+                  <Button className="w-full" icon={<ReloadOutlined />} onClick={clearFilters}>Xóa bộ lọc</Button>
+                </Col>
+              </Row>
+              {isError ? <Alert
+                type="error" showIcon message="Không tải được đầy đủ danh sách giao dịch"
+                action={<Button onClick={() => void Promise.all([refetchWu(), refetchMg(), refetchFx(), refetchDomestic()])}>Thử lại</Button>}
+              /> : <List
+                loading={isLoading}
+                split={false}
+                dataSource={dailyGroups}
+                locale={{ emptyText: 'Không có giao dịch trong phạm vi đã chọn' }}
+                pagination={{ defaultPageSize: 10, hideOnSinglePage: true, showTotal: (total) => `${total} ngày giao dịch` }}
+                renderItem={(group) => <List.Item key={group.day} style={{ display: 'block', padding: `${token.paddingXS}px 0` }}>
+                  <DailySummaryCard
+                    date={dayjs(group.day).format('DD/MM/YYYY')}
+                    count={group.records.length}
+                    countLabel="giao dịch"
+                    metrics={[
+                      {
+                        label: 'Số lượng theo loại', value: <Space wrap size={[token.marginXS, token.marginXXS]}>
+                          <Tag>WU: {group.summary.counts.WU}</Tag>
+                          <Tag>MG: {group.summary.counts.MG}</Tag>
+                          <Tag>Ngoại tệ: {group.summary.counts.FX}</Tag>
+                          <Tag>Chuyển tiền: {group.summary.counts.DOMESTIC}</Tag>
+                        </Space>
+                      },
+                      { label: 'Giá trị USD', value: formatUsd(group.summary.usd) },
+                      { label: 'Giá trị VND', value: formatVnd(group.summary.vnd) },
+                    ]}
+                    onClick={() => setSelectedDay(group.day)}
+                  />
+                </List.Item>}
+              />}
+            </SectionContainer>
+              ),
+            },
+            {
+              key: 'drafts',
+              label: `Nháp (${myDrafts.length})`,
+              children: (
+                <SectionContainer title="Nháp giao dịch" tone="subtle" styles={{ body: { padding: token.padding } }}>
+                  <TransactionDraftList canCreate={isControlUser || canCreate} />
+                </SectionContainer>
+              ),
+            },
+          ]}
+        />
       </Flex>
 
       <DailySummaryModal<AggregatedTransaction>

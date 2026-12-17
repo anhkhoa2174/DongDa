@@ -195,6 +195,7 @@ export function DomesticTransferTransactionsPage({ createOnly, onCreated }: Dome
         />
       ) : undefined}
       createOnly={createOnly}
+      draftType="DOMESTIC"
       showHistory={false}
       showBackButton
       showShiftHeader={false}

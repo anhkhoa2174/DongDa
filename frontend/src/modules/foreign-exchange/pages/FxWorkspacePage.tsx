@@ -1,7 +1,8 @@
 // Flow FX — Mua/Bán ngoại tệ (nối API thật)
 import { App, Alert, Button, Card, Checkbox, Col, Form, Input, InputNumber, Row, Segmented, Select, Slider, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { EditOutlined, SwapOutlined } from '@ant-design/icons';
+import { EditOutlined, SaveOutlined, SwapOutlined } from '@ant-design/icons';
+import { useTransactionDraft } from '@/modules/transactions/hooks/useTransactionDraft';
 import { useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -45,6 +46,7 @@ export function FxWorkspacePage() {
   const { data: activeRates = [] } = useActiveRates();
   const create = useCreateFx();
   const [form] = Form.useForm();
+  const { saveDraft, clearDraft } = useTransactionDraft('FX', form);
   const { user, branches, isBranchUser, canCreateTransaction, branchOptions, resetBranchField } = useTransactionBranchScope(form, { includeHeadOffice: true });
   const { data: stock = [] } = useFxStock(isBranchUser ? user?.branchId : undefined);
   const { data: editTransactions = [], isLoading: isLoadingEditTransaction } = useFxTransactions(isBranchUser ? user?.branchId : undefined);
@@ -153,6 +155,7 @@ export function FxWorkspacePage() {
       }
       await create.mutateAsync(payload);
       message.success(v.side === 'buy' ? 'Đã mua ngoại tệ — tồn tăng, quỹ VND giảm' : 'Đã bán ngoại tệ — tồn giảm, quỹ VND tăng');
+      clearDraft();
       resetTransactionForm();
     } catch (error: unknown) {
       message.error(getApiErrorMessage(error, 'Giao dịch thất bại'));
@@ -384,9 +387,16 @@ export function FxWorkspacePage() {
                   <Input.TextArea rows={3} maxLength={500} showCount placeholder="Mô tả thông tin sai và nội dung đã sửa" />
                 </Form.Item>
               )}
-              <Button type="primary" htmlType="submit" icon={isEditMode ? <EditOutlined /> : <SwapOutlined />} loading={create.isPending || replace.isPending} disabled={!canCreateTransaction || !systemRate} block>
-                {isEditMode ? (user?.role === 'branch' ? 'Gửi yêu cầu sửa giao dịch' : 'Lưu giao dịch đã sửa') : side === 'buy' ? 'Mua ngoại tệ' : 'Bán ngoại tệ'}
-              </Button>
+              <div className="flex gap-2">
+                {!isEditMode && (
+                  <Button icon={<SaveOutlined />} onClick={saveDraft} disabled={!canCreateTransaction}>
+                    Lưu nháp
+                  </Button>
+                )}
+                <Button type="primary" htmlType="submit" icon={isEditMode ? <EditOutlined /> : <SwapOutlined />} loading={create.isPending || replace.isPending} disabled={!canCreateTransaction || !systemRate} className="flex-1">
+                  {isEditMode ? (user?.role === 'branch' ? 'Gửi yêu cầu sửa giao dịch' : 'Lưu giao dịch đã sửa') : side === 'buy' ? 'Mua ngoại tệ' : 'Bán ngoại tệ'}
+                </Button>
+              </div>
             </Form>
           </Card>
         </Col>

@@ -1,6 +1,7 @@
 // Flow MG — Tạo giao dịch MoneyGram (nối API thật)
 import { App, Alert, Button, Card, Col, Form, Input, InputNumber, Row, Segmented, Select, Slider, Typography } from 'antd';
-import { EditOutlined, SendOutlined } from '@ant-design/icons';
+import { EditOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons';
+import { useTransactionDraft } from '@/modules/transactions/hooks/useTransactionDraft';
 import { useEffect, useRef } from 'react';
 import type { ChangeEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -41,6 +42,7 @@ export function MgWorkspacePage() {
   const { data: activeRates = [] } = useActiveRates();
   const create = useCreateMg();
   const [form] = Form.useForm();
+  const { saveDraft, clearDraft } = useTransactionDraft('MG', form);
   const previousPayoutAmount = useRef<number>();
   const previousPayoutCurrency = useRef<string>();
   const previousDeductionSourceKey = useRef<string>();
@@ -209,6 +211,7 @@ export function MgWorkspacePage() {
       }
       await create.mutateAsync(payload);
       message.success('Đã tạo GD MG — quỹ giảm, công nợ MG tăng');
+      clearDraft();
       resetTransactionForm();
       previousPayoutAmount.current = undefined;
       previousPayoutCurrency.current = undefined;
@@ -415,9 +418,16 @@ export function MgWorkspacePage() {
                 </Col>
               </Row>
 
-              <Button type="primary" htmlType="submit" icon={isEditMode ? <EditOutlined /> : <SendOutlined />} loading={create.isPending || replace.isPending} disabled={!canSubmit || !systemRate} block>
-                {isEditMode ? (user?.role === 'branch' ? 'Gửi yêu cầu sửa giao dịch' : 'Lưu giao dịch đã sửa') : 'Tạo giao dịch'}
-              </Button>
+              <div className="flex gap-2">
+                {!isEditMode && (
+                  <Button icon={<SaveOutlined />} onClick={saveDraft} disabled={!canSubmit}>
+                    Lưu nháp
+                  </Button>
+                )}
+                <Button type="primary" htmlType="submit" icon={isEditMode ? <EditOutlined /> : <SendOutlined />} loading={create.isPending || replace.isPending} disabled={!canSubmit || !systemRate} className="flex-1">
+                  {isEditMode ? (user?.role === 'branch' ? 'Gửi yêu cầu sửa giao dịch' : 'Lưu giao dịch đã sửa') : 'Tạo giao dịch'}
+                </Button>
+              </div>
             </Form>
           </Card>
         </Col>

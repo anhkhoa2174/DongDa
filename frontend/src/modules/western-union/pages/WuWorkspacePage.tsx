@@ -1,6 +1,7 @@
 // Flow WU — Tạo giao dịch Western Union (nối API thật)
 import { App, Alert, AutoComplete, Button, Card, Checkbox, Col, DatePicker, Form, Input, InputNumber, Row, Segmented, Select, Slider, Typography } from 'antd';
-import { DownloadOutlined, EditOutlined, SendOutlined } from '@ant-design/icons';
+import { DownloadOutlined, EditOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons';
+import { useTransactionDraft } from '@/modules/transactions/hooks/useTransactionDraft';
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import dayjs, { type Dayjs } from 'dayjs';
@@ -65,6 +66,7 @@ export function WuWorkspacePage() {
   const create = useCreateWu();
   const [exportingBank, setExportingBank] = useState<'ACB' | 'MSB' | null>(null);
   const [form] = Form.useForm();
+  const { saveDraft, clearDraft } = useTransactionDraft('WU', form);
   const previousPayoutCurrency = useRef<string | undefined>(undefined);
   const previousRateSelectionKey = useRef<string | undefined>(undefined);
   const previousWuUsd = useRef<number | undefined>(undefined);
@@ -364,6 +366,7 @@ export function WuWorkspacePage() {
       }
       await create.mutateAsync(toPayload(v));
       message.success('Đã tạo GD WU — quỹ giảm, công nợ WU tăng');
+      clearDraft();
       resetTransactionForm();
       previousPayoutCurrency.current = undefined;
       previousRateSelectionKey.current = undefined;
@@ -661,9 +664,16 @@ export function WuWorkspacePage() {
                 </Col>
               </Row>
 
-              <Button type="primary" htmlType="submit" icon={isEditMode ? <EditOutlined /> : <SendOutlined />} loading={create.isPending || replace.isPending} disabled={!canSubmit || !systemRate || !fxUsdRate} block>
-                {isEditMode ? (user?.role === 'branch' ? 'Gửi yêu cầu sửa giao dịch' : 'Lưu giao dịch đã sửa') : 'Tạo giao dịch'}
-              </Button>
+              <div className="flex gap-2">
+                {!isEditMode && (
+                  <Button icon={<SaveOutlined />} onClick={saveDraft} disabled={!canSubmit}>
+                    Lưu nháp
+                  </Button>
+                )}
+                <Button type="primary" htmlType="submit" icon={isEditMode ? <EditOutlined /> : <SendOutlined />} loading={create.isPending || replace.isPending} disabled={!canSubmit || !systemRate || !fxUsdRate} className="flex-1">
+                  {isEditMode ? (user?.role === 'branch' ? 'Gửi yêu cầu sửa giao dịch' : 'Lưu giao dịch đã sửa') : 'Tạo giao dịch'}
+                </Button>
+              </div>
             </Form>
           </Card>
         </Col>

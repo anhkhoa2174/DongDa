@@ -2,6 +2,7 @@ import {
   ArrowLeftOutlined,
   EditOutlined,
   FileSearchOutlined,
+  SaveOutlined,
   StopOutlined,
 } from '@ant-design/icons';
 import {
@@ -45,7 +46,9 @@ import {
 import { isUiTestMode } from '@/shared/config/runtime';
 import { useAuthStore } from '@/modules/auth/model/auth.store';
 import type { Shift } from '@/modules/shift-management/model/shift.types';
+import { useTransactionDraft } from '../hooks/useTransactionDraft';
 import { useTransactionShift } from '../hooks/useTransactionShift';
+import type { TransactionDraftType } from '../model/transactionDraft.store';
 import { getTransactionAccess } from '../model/transactionAccess';
 import type { TransactionRecord, TransactionStatus } from '../model/transaction.types';
 
@@ -108,6 +111,8 @@ type TransactionWorkspacePageProps = {
   canCreateOverride?: boolean;
   onCreated?: () => void;
   createFormActions?: (form: FormInstance<TransactionFormValues>) => ReactNode;
+  /** Bật nút "Lưu nháp" — nháp mở lại ở tab Nháp trang Giao dịch. */
+  draftType?: TransactionDraftType;
 };
 
 const statusMeta: Record<TransactionStatus, { color: string; label: string }> = {
@@ -143,11 +148,13 @@ export function TransactionWorkspacePage({
   canCreateOverride,
   onCreated,
   createFormActions,
+  draftType,
 }: TransactionWorkspacePageProps) {
   const { message, modal } = App.useApp();
   const navigate = useNavigate();
   const [createForm] = Form.useForm<TransactionFormValues>();
   const [editorForm] = Form.useForm<TransactionFormValues>();
+  const { saveDraft, clearDraft } = useTransactionDraft(draftType ?? 'DOMESTIC', createForm);
   const user = useAuthStore((state) => state.user);
   const { currentShift } = useTransactionShift();
   const access = getTransactionAccess(user?.role, currentShift);
@@ -194,6 +201,7 @@ export function TransactionWorkspacePage({
       try {
         await createTransaction(normalizedValues);
         createForm.resetFields();
+        if (draftType) clearDraft();
         await message.success('Đã tạo giao dịch và ghi nhận biến động quỹ/ngân hàng');
         onCreated?.();
       } catch (error: unknown) {
@@ -215,6 +223,7 @@ export function TransactionWorkspacePage({
     };
     setRecords((current) => [newRecord, ...current]);
     createForm.resetFields();
+    if (draftType) clearDraft();
     await message.success('Đã tạo giao dịch và gắn vào ca hiện tại');
     onCreated?.();
   };
@@ -368,6 +377,7 @@ export function TransactionWorkspacePage({
             <div className="flex justify-end gap-2">
               {createFormActions?.(createForm)}
               <Button onClick={() => createForm.resetFields()}>Nhập lại</Button>
+              {draftType && <Button icon={<SaveOutlined />} onClick={saveDraft}>Lưu nháp</Button>}
               <Button type="primary" htmlType="submit" loading={isCreating}>
                 {createLabel}
               </Button>
