@@ -201,8 +201,10 @@ export interface ProfitSources {
   history: ProfitSourceTx[];
   // Toàn bộ phiếu quy đổi Quỹ Chung đã POSTED.
   centralConversions: CentralConversionLine[];
-  // Tỷ giá FX_BUY đang ACTIVE theo loại tiền — tạm tính phần ngoại tệ chưa đổi.
+  // Tỷ giá tạm tính phần ngoại tệ chưa đổi: USD = giá paid mua (PAID_BUY), khác = giá mua hệ thống (FX_BUY).
   currentBuyRates: Record<string, number>;
+  // Lịch sử giá paid mua USD đã duyệt (mới nhất trước) — chốt lãi bán USD theo giá paid mua lúc bán.
+  paidBuyUsdRates?: Array<{ effectiveFrom: Date; rate: number }>;
 }
 
 export interface ProfitFilter {

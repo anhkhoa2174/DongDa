@@ -194,7 +194,7 @@ export function ProfitReportPage() {
           type="warning"
           showIcon
           className="mb-4"
-          message={`${totals.unknownCount} giao dịch còn ngoại tệ chưa đổi nhưng chưa có tỷ giá mua niêm yết để tạm tính — không tính vào tổng lợi nhuận.`}
+          message={`${totals.unknownCount} giao dịch còn ngoại tệ chưa đổi nhưng chưa có tỷ giá (paid mua / mua hệ thống / QC bán) để tạm tính — không tính vào tổng lợi nhuận.`}
         />
       )}
 
@@ -240,10 +240,12 @@ export function ProfitReportPage() {
         />
         <Typography.Paragraph type="secondary" className="mt-4 mb-0 text-xs!">
           <b>Lợi nhuận = tiền về (quy ra VND tại thời điểm đổi) − tiền đưa cho khách (VND).</b>{' '}
-          WU/MG trả VND: chốt ngay (gồm khấu trừ). WU/MG trả USD và mua ngoại tệ: giá vốn = tiền đưa khách, lãi chốt khi
-          ngoại tệ được đổi ra VND (bán tại quầy, quy đổi Quỹ Chung), khớp theo thứ tự nhập trước – đổi trước toàn công ty;
-          phần chưa đổi <b>tạm tính</b> theo tỷ giá mua niêm yết hiện hành. Dòng bán ngoại tệ là lần đổi — lãi đã ghi về giao
-          dịch nhập ngoại tệ. Chuyển tiền = phí chuyển. Ngày theo ngày nghiệp vụ, chỉ gồm giao dịch đã hoàn tất.
+          WU/MG trả VND: chốt ngay (khấu trừ tính là lợi nhuận). WU/MG trả USD và mua ngoại tệ: giá vốn = tiền đưa khách,
+          lãi chốt khi Quỹ Chung bán (giá QC bán), khớp theo thứ tự nhập trước – đổi trước toàn công ty; QC bán vượt số thu về
+          thì tính tiếp qua ngày sau. Phần chưa đổi <b>tạm tính</b>: USD theo giá paid mua, ngoại tệ khác theo giá mua hệ thống.
+          Bán ngoại tệ tại quầy chốt lãi ngay: USD = số lượng × (giá bán − giá paid mua); ngoại tệ khác = số lượng × (giá bán −
+          giá QC bán trong ngày), QC chưa bán thì tạm tính. WU/MG paid VND chi USD: chốt lãi phần USD như bán USD.
+          Chuyển tiền = phí chuyển. Ngày theo ngày nghiệp vụ, chỉ gồm giao dịch đã hoàn tất.
         </Typography.Paragraph>
       </Card>
     </PageScaffold>

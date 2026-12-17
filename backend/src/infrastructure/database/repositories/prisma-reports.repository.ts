@@ -218,7 +218,7 @@ export class PrismaReportsRepository implements IReportsRepository {
       domestic_transfer_details: true,
     } as const;
     const order = [{ business_date: 'asc' as const }, { created_at: 'asc' as const }];
-    const [transactions, history, centralLines, buyRates] = await Promise.all([
+    const [transactions, history, centralLines, buyRates, paidBuyRates] = await Promise.all([
       this.prisma.customer_transactions.findMany({
         where: {
           ...branchWhere,
@@ -260,9 +260,23 @@ export class PrismaReportsRepository implements IReportsRepository {
         select: { from_currency: true, rate: true },
         orderBy: { effective_from: 'desc' },
       }),
+      this.prisma.exchange_rates.findMany({
+        where: {
+          rate_type: 'PAID_BUY',
+          from_currency: 'USD',
+          to_currency: 'VND',
+          status: { in: ['ACTIVE', 'SUPERSEDED'] },
+          approved_at: { not: null },
+        },
+        select: { rate: true, effective_from: true, status: true },
+        orderBy: { effective_from: 'desc' },
+      }),
     ]);
     const currentBuyRates: Record<string, number> = {};
     for (const r of buyRates) currentBuyRates[String(r.from_currency)] ??= Number(r.rate);
+    const now = new Date();
+    const currentPaidBuy = paidBuyRates.find((r) => r.status === 'ACTIVE' && r.effective_from <= now);
+    if (currentPaidBuy) currentBuyRates.USD = Number(currentPaidBuy.rate);
     return {
       transactions: transactions.map(toProfitSourceTx),
       history: history.map(toProfitSourceTx),
@@ -281,6 +295,7 @@ export class PrismaReportsRepository implements IReportsRepository {
         };
       }),
       currentBuyRates,
+      paidBuyUsdRates: paidBuyRates.map((r) => ({ effectiveFrom: r.effective_from, rate: Number(r.rate) })),
     };
   }
 

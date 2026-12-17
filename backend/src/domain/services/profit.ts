@@ -5,9 +5,12 @@
 //
 //   - Tiền về là VND (WU/MG trả VND, khách nhận VND) → lãi chốt ngay: tiền về − tiền đưa khách.
 //   - Tiền về là ngoại tệ (WU/MG trả USD, mua ngoại tệ của khách) → tạo 1 "lô" ngoại tệ, giá vốn = tiền
-//     đã đưa khách. Lãi chỉ chốt khi lô đó được đổi ra VND (bán ngoại tệ tại quầy, quy đổi Quỹ Chung,
-//     hoặc chi USD cho khách WU/MG trả VND). Ngoại tệ lẫn chung nên khớp lô theo FIFO toàn công ty;
-//     lãi ghi về GD nguồn của lô. Phần chưa đổi tạm tính theo tỷ giá mua niêm yết hiện hành.
+//     đã đưa khách. Lô chốt lãi khi Quỹ Chung bán (giá QC bán), khớp FIFO toàn công ty; QC bán vượt số
+//     đang có thì phần vượt khớp tiếp với lô nhập sau. Phần chưa đổi tạm tính: USD theo giá paid mua,
+//     ngoại tệ khác theo giá mua hệ thống.
+//   - Bán ngoại tệ tại quầy / WU-MG paid VND chi USD: chốt lãi ngay trên chính GD bán.
+//       USD: lãi = số lượng × (giá bán − giá paid mua lúc bán); lô USD được tính là đã đổi ở giá paid mua.
+//       Ngoại tệ khác: lãi = số lượng × (giá bán − giá QC bán trong ngày); QC chưa bán → tạm tính.
 //   - Chuyển tiền nội địa: lãi = phí chuyển.
 
 export type ProfitTxType = 'WU' | 'MG' | 'FX_BUY' | 'FX_SELL' | 'DOMESTIC_TRANSFER' | 'FUND_FX_BUY';
@@ -55,66 +58,117 @@ export interface LotState {
   costVnd: number;
   remainingQty: number;
   convertedQty: number;
-  proceedsVnd: number; // VND thu được từ phần đã đổi
+  proceedsVnd: number; // VND thu được từ phần đã đổi (gồm cả phần đổi theo giá tạm tính)
+  estimatedQty: number; // phần đã đổi nhưng giá đổi chỉ là tạm tính (chưa có giá Quỹ Chung bán)
+  estimatedProceedsVnd: number;
+  unknownQty: number; // phần đã đổi chưa có tỷ giá nào để tạm tính
 }
+
+// Cách định giá 1 lần đổi ngoại tệ ra VND.
+//   REALIZED: giá chốt (Quỹ Chung bán, giá paid mua khi bán USD tại quầy) · ESTIMATED: giá tạm tính
+//   UNKNOWN: chưa có tỷ giá để tạm tính
+export type ConversionPricing = 'REALIZED' | 'ESTIMATED' | 'UNKNOWN';
+
+interface PendingSell { qty: number; unitProceeds: number }
 
 // Kho lô ngoại tệ, khớp FIFO theo từng loại tiền.
 export class FifoLotPool {
   private readonly queues = new Map<string, LotState[]>();
   private readonly bySource = new Map<string, LotState>();
+  // Quỹ Chung bán nhiều hơn số đang có → phần vượt chờ khớp với lô nhập sau (tính tiếp qua ngày sau).
+  private readonly carried = new Map<string, PendingSell[]>();
 
   addLot(sourceId: string, currency: string, qty: number, costVnd: number) {
     if (!(qty > EPS)) return;
-    const lot: LotState = { sourceId, currency, qty, costVnd, remainingQty: qty, convertedQty: 0, proceedsVnd: 0 };
+    const lot: LotState = {
+      sourceId, currency, qty, costVnd, remainingQty: qty, convertedQty: 0, proceedsVnd: 0,
+      estimatedQty: 0, estimatedProceedsVnd: 0, unknownQty: 0,
+    };
     this.bySource.set(sourceId, lot);
     const queue = this.queues.get(currency) ?? [];
     queue.push(lot);
     this.queues.set(currency, queue);
+
+    const pending = this.carried.get(currency) ?? [];
+    while (pending.length && lot.remainingQty > EPS) {
+      const sell = pending[0];
+      const take = Math.min(sell.qty, lot.remainingQty);
+      this.take(lot, take, take * sell.unitProceeds, 'REALIZED');
+      sell.qty -= take;
+      if (sell.qty <= EPS) pending.shift();
+    }
+    if (lot.remainingQty <= EPS) queue.splice(queue.indexOf(lot), 1);
   }
 
-  // Đổi `qty` ngoại tệ lấy `proceedsVnd`. Trả về số lượng không khớp được lô nào (tồn đầu kỳ không rõ giá vốn).
-  convert(currency: string, qty: number, proceedsVnd: number): number {
+  // Đổi `qty` ngoại tệ lấy `proceedsVnd`. Trả về số lượng không khớp được lô nào.
+  // carryOver: phần không khớp được giữ lại để khớp với lô nhập sau (Quỹ Chung bán vượt số thu về).
+  convert(
+    currency: string,
+    qty: number,
+    proceedsVnd: number,
+    opts: { pricing?: ConversionPricing; carryOver?: boolean } = {},
+  ): number {
     if (!(qty > EPS)) return 0;
+    const pricing = opts.pricing ?? 'REALIZED';
     const unitProceeds = proceedsVnd / qty;
     const queue = this.queues.get(currency) ?? [];
     let left = qty;
     while (left > EPS && queue.length) {
       const lot = queue[0];
       const take = Math.min(left, lot.remainingQty);
-      lot.remainingQty -= take;
-      lot.convertedQty += take;
-      lot.proceedsVnd += take * unitProceeds;
+      this.take(lot, take, take * unitProceeds, pricing);
       left -= take;
-      if (lot.remainingQty <= EPS) {
-        lot.remainingQty = 0;
-        queue.shift();
-      }
+      if (lot.remainingQty <= EPS) queue.shift();
     }
-    return left > EPS ? left : 0;
+    if (left <= EPS) return 0;
+    if (opts.carryOver) {
+      const pending = this.carried.get(currency) ?? [];
+      pending.push({ qty: left, unitProceeds });
+      this.carried.set(currency, pending);
+    }
+    return left;
   }
 
   lot(sourceId: string): LotState | undefined {
     return this.bySource.get(sourceId);
   }
+
+  private take(lot: LotState, qty: number, proceedsVnd: number, pricing: ConversionPricing) {
+    lot.remainingQty -= qty;
+    if (lot.remainingQty <= EPS) lot.remainingQty = 0;
+    lot.convertedQty += qty;
+    if (pricing === 'UNKNOWN') {
+      lot.unknownQty += qty;
+      return;
+    }
+    lot.proceedsVnd += proceedsVnd;
+    if (pricing === 'ESTIMATED') {
+      lot.estimatedQty += qty;
+      lot.estimatedProceedsVnd += proceedsVnd;
+    }
+  }
 }
 
 export interface LotProfit {
-  realizedVnd: number; // lãi phần đã đổi
-  estimatedVnd: number | null; // lãi tạm tính phần chưa đổi (null = không có tỷ giá để tạm tính)
-  pendingQty: number;
+  realizedVnd: number; // lãi phần đã chốt
+  estimatedVnd: number | null; // lãi tạm tính (chưa đổi + đổi theo giá tạm tính); null = thiếu tỷ giá
+  pendingQty: number; // chưa đổi
+  realizedQty: number; // đã chốt theo giá chốt
 }
 
 export function lotProfit(lot: LotState, currentRate: number | null): LotProfit {
-  const convertedCost = lot.qty > 0 ? (lot.costVnd * lot.convertedQty) / lot.qty : 0;
-  const realizedVnd = Math.round(lot.proceedsVnd - convertedCost);
+  const unitCost = lot.qty > 0 ? lot.costVnd / lot.qty : 0;
+  const realizedQty = lot.convertedQty - lot.estimatedQty - lot.unknownQty;
+  const realizedVnd = Math.round(lot.proceedsVnd - lot.estimatedProceedsVnd - realizedQty * unitCost);
   const pendingQty = lot.remainingQty;
-  if (pendingQty <= EPS) return { realizedVnd, estimatedVnd: 0, pendingQty: 0 };
-  const pendingCost = lot.costVnd - convertedCost;
-  return {
-    realizedVnd,
-    estimatedVnd: currentRate == null ? null : Math.round(pendingQty * currentRate - pendingCost),
-    pendingQty,
-  };
+  const hasUnknown = lot.unknownQty > EPS || (pendingQty > EPS && currentRate == null);
+  const estimatedVnd = hasUnknown
+    ? null
+    : Math.round(
+      lot.estimatedProceedsVnd - lot.estimatedQty * unitCost
+      + (pendingQty > EPS ? pendingQty * (currentRate as number) - pendingQty * unitCost : 0),
+    );
+  return { realizedVnd, estimatedVnd, pendingQty: pendingQty > EPS ? pendingQty : 0, realizedQty };
 }
 
 export function domesticTransferProfitVnd(fee: number): number {

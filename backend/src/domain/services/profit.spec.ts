@@ -34,9 +34,9 @@ describe('FifoLotPool + lotProfit', () => {
     pool.addLot('wu2', 'USD', 1_000, 25_200_000); // giá vốn 25,200
     expect(pool.convert('USD', 1_500, 1_500 * 25_400)).toBe(0);
 
-    expect(lotProfit(pool.lot('wu1')!, 25_300)).toEqual({ realizedVnd: 150_000, estimatedVnd: 0, pendingQty: 0 });
+    expect(lotProfit(pool.lot('wu1')!, 25_300)).toEqual({ realizedVnd: 150_000, estimatedVnd: 0, pendingQty: 0, realizedQty: 1_000 });
     // wu2: đổi 500 giá 25,400 (+100,000), còn 500 tạm tính 25,300 (+50,000)
-    expect(lotProfit(pool.lot('wu2')!, 25_300)).toEqual({ realizedVnd: 100_000, estimatedVnd: 50_000, pendingQty: 500 });
+    expect(lotProfit(pool.lot('wu2')!, 25_300)).toEqual({ realizedVnd: 100_000, estimatedVnd: 50_000, pendingQty: 500, realizedQty: 500 });
   });
 
   it('đổi giá thấp hơn giá vốn → lỗ', () => {
@@ -50,7 +50,7 @@ describe('FifoLotPool + lotProfit', () => {
     const pool = new FifoLotPool();
     expect(pool.convert('USD', 10, 254_000)).toBe(10);
     pool.addLot('x', 'USD', 10, 252_000);
-    expect(lotProfit(pool.lot('x')!, null)).toEqual({ realizedVnd: 0, estimatedVnd: null, pendingQty: 10 });
+    expect(lotProfit(pool.lot('x')!, null)).toEqual({ realizedVnd: 0, estimatedVnd: null, pendingQty: 10, realizedQty: 0 });
   });
 
   it('loại tiền tách riêng', () => {
