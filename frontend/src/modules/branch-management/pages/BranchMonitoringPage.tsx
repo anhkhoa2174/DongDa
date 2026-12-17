@@ -200,7 +200,8 @@ export function BranchMonitoringPage() {
           { icon: <WalletOutlined />, label: 'Tiền mặt VND', value: formatVnd(funds?.vndCash ?? 0), note: 'Tồn tại chi nhánh' },
           { icon: <DollarOutlined />, label: 'Tiền mặt USD', value: formatUsd(funds?.usdCash ?? 0), note: 'Tồn tại chi nhánh' },
           { icon: <BarChartOutlined />, label: 'Số giao dịch', value: String(activity?.transactionCount ?? 0), note: `${activity?.completedCount ?? 0} giao dịch hoàn tất` },
-          { icon: <BankOutlined />, label: 'Giá trị giao dịch', value: formatVnd(activity?.transactionValueVnd ?? 0), note: 'Theo kỳ đang chọn' },
+          { icon: <BankOutlined />, label: 'Giá trị giao dịch VND', value: formatVnd(activity?.transactionVnd ?? 0), note: 'Theo kỳ đang chọn' },
+          { icon: <DollarOutlined />, label: 'Giá trị giao dịch USD', value: formatUsd(activity?.transactionUsd ?? 0), note: 'Theo kỳ đang chọn' },
         ]}
       />
     </div>

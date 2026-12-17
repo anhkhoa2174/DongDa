@@ -199,6 +199,8 @@ export class PrismaBranchMonitoringRepository implements IBranchMonitoringReposi
       sort: string;
     }>();
     let transactionValueVnd = 0;
+    let transactionVnd = 0;
+    let transactionUsd = 0;
     let moneyInVnd = 0;
     let moneyOutVnd = 0;
 
@@ -228,6 +230,9 @@ export class PrismaBranchMonitoringRepository implements IBranchMonitoringReposi
       const source = this.sourceOf(transaction.operation_code);
       const valueVnd = this.transactionValue(transaction);
       transactionValueVnd += valueVnd;
+      const split = this.transactionCurrencySplit(transaction);
+      transactionVnd += split.vnd;
+      transactionUsd += split.usd;
 
       const sourceTotal = sourceTotals.get(source) ?? { count: 0, valueVnd: 0 };
       sourceTotal.count += 1;
@@ -255,6 +260,8 @@ export class PrismaBranchMonitoringRepository implements IBranchMonitoringReposi
       transactionCount: transactions.length,
       completedCount: completed.length,
       transactionValueVnd,
+      transactionVnd,
+      transactionUsd,
       moneyInVnd,
       moneyOutVnd,
       sourceMix: Array.from(sourceTotals.entries()).map(([source, total]) => ({
@@ -312,6 +319,23 @@ export class PrismaBranchMonitoringRepository implements IBranchMonitoringReposi
       return Number(detail.received_usd) * Number(detail.applied_rate) + Number(detail.received_vnd);
     }
     return Number(transaction.vnd_amount);
+  }
+
+  /**
+   * Phân loại mỗi giao dịch vào đúng MỘT loại tiền (không quy đổi):
+   * - WU/MG: theo Paid Currency — USD → Amount USD, VND → Amount VND.
+   * - FX: ngoại tệ USD → số USD; ngoại tệ khác → giá trị VND snapshot.
+   * - Chuyển tiền nội địa: VND.
+   */
+  private transactionCurrencySplit(transaction: any): { usd: number; vnd: number } {
+    const detail = transaction.operation_code === 'WU'
+      ? transaction.wu_transaction_details
+      : transaction.operation_code === 'MG'
+        ? transaction.mg_transaction_details
+        : null;
+    const currency = detail?.paid_currency ?? transaction.currency_code;
+    if (currency === 'USD') return { usd: Number(transaction.amount), vnd: 0 };
+    return { usd: 0, vnd: Number(transaction.vnd_amount) };
   }
 
   private trendBucket(period: MonitoringPeriod, createdAt: Date, businessDate: Date) {

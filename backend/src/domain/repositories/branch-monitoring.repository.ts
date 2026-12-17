@@ -42,7 +42,12 @@ export interface BranchActivityMonitoring {
   to: Date;
   transactionCount: number;
   completedCount: number;
+  /** Tổng giá trị quy đổi VND (dùng cho biểu đồ/so sánh). */
   transactionValueVnd: number;
+  /** Tổng giá trị các giao dịch VND (không quy đổi). */
+  transactionVnd: number;
+  /** Tổng giá trị các giao dịch USD (không quy đổi). */
+  transactionUsd: number;
   moneyInVnd: number;
   moneyOutVnd: number;
   sourceMix: Array<{ source: 'WU' | 'MG' | 'FX' | 'DOMESTIC'; count: number; valueVnd: number }>;

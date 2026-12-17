@@ -53,6 +53,8 @@ export type BranchActivityDto = {
   transactionCount: number;
   completedCount: number;
   transactionValueVnd: number;
+  transactionVnd: number;
+  transactionUsd: number;
   moneyInVnd: number;
   moneyOutVnd: number;
   sourceMix: Array<{ source: 'WU' | 'MG' | 'FX' | 'DOMESTIC'; count: number; valueVnd: number }>;
