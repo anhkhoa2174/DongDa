@@ -142,6 +142,8 @@ export interface ProfitSourceTx {
   businessDate: Date;
   createdAt: Date;
   customerName: string | null;
+  // Người tạo GD — dùng chấm điểm tỷ lệ đóng góp cá nhân.
+  createdBy?: { id: string; name: string };
   wu?: {
     mtcn: string;
     wuUsdAmount: number;

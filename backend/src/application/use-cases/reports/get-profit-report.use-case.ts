@@ -40,6 +40,7 @@ export interface ProfitRow {
   businessDate: string; // YYYY-MM-DD
   createdAt: Date;
   customerName: string | null;
+  createdBy: { id: string; name: string } | null; // người tạo GD (null: phiếu Quỹ Chung)
   reference: string; // MTCN / Reference / loại ngoại tệ / số phiếu
   volume: string; // vd "1,000 USD"
   valueVnd: number; // tiền đưa khách / giá trị GD (VND)
@@ -335,6 +336,7 @@ function toProfitRow(tx: ProfitSourceTx, ctx: RowContext): ProfitRow | null {
     businessDate: dayKey(tx.businessDate),
     createdAt: tx.createdAt,
     customerName: tx.customerName,
+    createdBy: tx.createdBy ?? null,
   };
   const withType = (type: ProfitTxType) => ({ ...base, type, typeLabel: PROFIT_TX_TYPE_LABELS[type] });
 
@@ -420,6 +422,7 @@ function centralBuyRow(c: CentralConversionLine, ctx: RowContext): ProfitRow | n
     businessDate: dayKey(c.businessDate),
     createdAt: c.postedAt,
     customerName: null,
+    createdBy: null,
     reference: c.currency,
     volume: `${num(c.amount, 2)} ${c.currency}`,
     valueVnd: Math.round(c.vndAmount),

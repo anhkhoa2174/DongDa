@@ -117,6 +117,18 @@ describe('buildProfitReport — lãi = tiền về (quy VND lúc đổi) − ti�
     expect(r.rows[0]).toMatchObject({ type: 'FUND_FX_BUY', profitVnd: 35_000, status: 'DONE' });
   });
 
+  it('mỗi dòng mang người tạo GD; phiếu Quỹ Chung không có người tạo', () => {
+    const staff = { id: 'u-1', name: 'Lan' };
+    const own = { ...domestic, id: 'tx-own', createdBy: staff };
+    const qdBuy = central('2026-12-05', true, 100, 25_000);
+    const r = buildProfitReport(
+      { ...sources, transactions: [own], centralConversions: [qdBuy] },
+      { dateFrom: '2026-12-01', dateTo: '2026-12-31', branchIds: [] },
+    );
+    expect(r.rows.find((row) => row.id === 'tx-own')!.createdBy).toEqual(staff);
+    expect(r.rows.find((row) => row.type === 'FUND_FX_BUY')!.createdBy).toBeNull();
+  });
+
   it('dựng được model Excel', () => {
     const model = buildProfitReportModel(report, 'Toàn hệ thống', '2026-12-13T00:00:00Z');
     expect(model.sheets.find((s) => s.name === 'Giao dịch lỗ')!.aoa).toHaveLength(2);

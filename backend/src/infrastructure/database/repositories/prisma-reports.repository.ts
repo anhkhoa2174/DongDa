@@ -216,6 +216,9 @@ export class PrismaReportsRepository implements IReportsRepository {
       mg_transaction_details: true,
       fx_transaction_details: true,
       domestic_transfer_details: true,
+      users_customer_transactions_created_by_user_idTousers: {
+        select: { id: true, username: true, employees: { select: { full_name: true } } },
+      },
     } as const;
     const order = [{ business_date: 'asc' as const }, { created_at: 'asc' as const }];
     const [transactions, history, centralLines, buyRates, paidBuyRates] = await Promise.all([
@@ -773,6 +776,8 @@ function toProfitSourceTx(row: any): ProfitSourceTx {
     createdAt: row.created_at,
     customerName: row.customer_name ?? null,
   };
+  const creator = row.users_customer_transactions_created_by_user_idTousers;
+  if (creator) base.createdBy = { id: creator.id, name: creator.employees?.full_name ?? creator.username };
   const wu = row.wu_transaction_details;
   if (row.operation_code === 'WU' && wu) {
     base.wu = {
