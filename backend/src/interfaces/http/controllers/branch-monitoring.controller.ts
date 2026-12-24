@@ -1,6 +1,7 @@
 import { Controller, ForbiddenException, Get, Param, Query, Request, UseGuards } from '@nestjs/common';
 import { BranchMonitoringPeriodDto } from '../../../application/dtos/branch-monitoring/branch-monitoring.dto';
 import { GetBranchMonitoringUseCase } from '../../../application/use-cases/branch-monitoring/get-branch-monitoring.use-case';
+import { GetContributionScoreUseCase } from '../../../application/use-cases/reports/get-contribution-score.use-case';
 import { UserRole } from '../../../domain/entities/user.entity';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '../guards/roles.guard';
@@ -9,7 +10,10 @@ import { Roles, RolesGuard } from '../guards/roles.guard';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF)
 export class BranchMonitoringController {
-  constructor(private readonly monitoring: GetBranchMonitoringUseCase) {}
+  constructor(
+    private readonly monitoring: GetBranchMonitoringUseCase,
+    private readonly contribution: GetContributionScoreUseCase,
+  ) {}
 
   @Get('branches')
   async listBranches(@Request() req: any) {
@@ -34,6 +38,19 @@ export class BranchMonitoringController {
       query.period ?? 'day',
       query.date,
     );
+  }
+
+  // Điểm tỷ lệ đóng góp của chi nhánh — chỉ điểm/hạng, không có dữ liệu cá nhân.
+  @Get(':branchId/contribution')
+  getContribution(
+    @Request() req: any,
+    @Param('branchId') branchId: string,
+    @Query() query: BranchMonitoringPeriodDto,
+  ) {
+    return this.contribution.branchScore(this.scopedBranchId(req, branchId), {
+      period: query.period,
+      date: query.date,
+    });
   }
 
   private scopedBranchId(req: any, branchId: string) {

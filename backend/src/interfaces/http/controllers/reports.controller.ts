@@ -18,6 +18,8 @@ import { buildPdfBuffer } from '../../../application/use-cases/reports/build-pdf
 import { GetProfitReportUseCase } from '../../../application/use-cases/reports/get-profit-report.use-case';
 import { buildProfitReportModel } from '../../../application/use-cases/reports/profit-report-model';
 import { ProfitReportQueryDto } from '../../../application/dtos/reports/profit-report.dto';
+import { BranchMonitoringPeriodDto } from '../../../application/dtos/branch-monitoring/branch-monitoring.dto';
+import { GetContributionScoreUseCase } from '../../../application/use-cases/reports/get-contribution-score.use-case';
 import { IReportsRepository } from '../../../domain/repositories/reports.repository';
 import { NotificationService } from '../../../infrastructure/notifications/notification.service';
 
@@ -66,6 +68,7 @@ export class ReportsController {
     private readonly getSummary: GetSummaryUseCase,
     private readonly notifications: NotificationService,
     private readonly getProfitReport: GetProfitReportUseCase,
+    private readonly getContribution: GetContributionScoreUseCase,
     @Inject('IReportsRepository') private readonly reports: IReportsRepository,
   ) {}
 
@@ -140,6 +143,13 @@ export class ReportsController {
   @Get('profit')
   profit(@Query() query: ProfitReportQueryDto) {
     return this.getProfitReport.execute(query);
+  }
+
+  // Điểm tỷ lệ đóng góp cá nhân + chi nhánh — CHỈ Admin (không thông báo cho cá nhân).
+  @Get('contribution')
+  @Roles(UserRole.ADMIN)
+  contribution(@Query() query: BranchMonitoringPeriodDto) {
+    return this.getContribution.execute({ period: query.period, date: query.date });
   }
 
   @Get('profit/export')
