@@ -10,6 +10,7 @@ import {
   LineChartOutlined,
   PlusOutlined,
   TeamOutlined,
+  TrophyOutlined,
   WalletOutlined,
 } from '@ant-design/icons';
 import { Alert, App, Button, Card, Col, Divider, Empty, Flex, Form, Input, Modal, Popconfirm, Row, Segmented, Select, Space, Steps, Tag, Typography, theme } from 'antd';
@@ -34,13 +35,14 @@ import { SectionCardTitle } from '@/shared/components/SectionCardTitle';
 import { useAuthStore } from '@/modules/auth/model/auth.store';
 import { getApiErrorMessage } from '@/shared/utils/errors';
 import {
+  formatContributionScore,
   formatExchangeRate,
   formatDateTime,
   formatUsd,
   formatVnd,
 } from '@/shared/utils/formatters';
 import type { BranchFundStatus, CreateBranchPayload, FundCurrencyBalanceDto, MonitoringPeriod } from '../api/branchMonitoring.api';
-import { useBranchActivity, useBranchFunds, useCreateBranch, useDeactivateBranch, useMonitoringBranches } from '../hooks/useBranchMonitoring';
+import { useBranchActivity, useBranchContribution, useBranchFunds, useCreateBranch, useDeactivateBranch, useMonitoringBranches } from '../hooks/useBranchMonitoring';
 
 const periodOptions = [
   { label: 'Ngày', value: 'day' },
@@ -76,6 +78,7 @@ export function BranchMonitoringPage() {
   const { data: branches = [], isLoading: isBranchesLoading, isError: isBranchesError } = useMonitoringBranches();
   const { data: funds, isLoading: isFundsLoading, isError: isFundsError } = useBranchFunds(branchId);
   const { data: activity, isLoading: isActivityLoading, isError: isActivityError } = useBranchActivity(branchId, period, anchorDate);
+  const { data: contribution, isError: isContributionError } = useBranchContribution(branchId, period, anchorDate);
   const createBranch = useCreateBranch();
   const deactivateBranch = useDeactivateBranch();
 
@@ -202,6 +205,18 @@ export function BranchMonitoringPage() {
           { icon: <BarChartOutlined />, label: 'Số giao dịch', value: String(activity?.transactionCount ?? 0), note: `${activity?.completedCount ?? 0} giao dịch hoàn tất` },
           { icon: <BankOutlined />, label: 'Giá trị giao dịch VND', value: formatVnd(activity?.transactionVnd ?? 0), note: 'Theo kỳ đang chọn' },
           { icon: <DollarOutlined />, label: 'Giá trị giao dịch USD', value: formatUsd(activity?.transactionUsd ?? 0), note: 'Theo kỳ đang chọn' },
+          {
+            icon: <TrophyOutlined />,
+            label: 'Điểm đóng góp',
+            value: contribution?.score != null ? `${formatContributionScore(contribution.score)} điểm` : '—',
+            note: isContributionError
+              ? 'Không tải được điểm'
+              : !contribution
+              ? 'Đang tải'
+              : !contribution.scorable
+                ? 'Toàn hệ thống chưa có lợi nhuận'
+                : contribution.rank ? `Hạng ${contribution.rank}/${contribution.branchCount} chi nhánh` : 'Chưa xếp hạng',
+          },
         ]}
       />
     </div>

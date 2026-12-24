@@ -213,3 +213,9 @@ export function formatTime(value: NullableDate) {
     minute: '2-digit',
   }).format(date);
 }
+
+// Điểm tỷ lệ đóng góp: 2 chữ số thập phân, null → "—".
+export function formatContributionScore(value: NullableNumber) {
+  if (value == null || !Number.isFinite(value)) return FALLBACK;
+  return value.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}

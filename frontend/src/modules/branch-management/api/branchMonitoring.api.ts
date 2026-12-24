@@ -67,6 +67,20 @@ export type BranchActivityDto = {
   }>;
 };
 
+// Điểm tỷ lệ đóng góp của chi nhánh trong kỳ (không có dữ liệu cá nhân).
+export type BranchContributionDto = {
+  period: MonitoringPeriod;
+  dateFrom: string;
+  dateTo: string;
+  branchId: string;
+  scorable: boolean;
+  score: number | null;
+  transactionCount: number;
+  memberCount: number;
+  rank: number | null;
+  branchCount: number;
+};
+
 export const branchMonitoringApi = {
   createBranch: (payload: CreateBranchPayload) =>
     httpClient.post<CreatedBranchDto>('/branches', payload).then((response) => response.data),
@@ -78,5 +92,8 @@ export const branchMonitoringApi = {
     httpClient.get<BranchFundsDto>(`/branch-monitoring/${branchId}/funds`).then((response) => response.data),
   getActivity: (branchId: string, period: MonitoringPeriod, date: string) =>
     httpClient.get<BranchActivityDto>(`/branch-monitoring/${branchId}/activity`, { params: { period, date } })
+      .then((response) => response.data),
+  getContribution: (branchId: string, period: MonitoringPeriod, date: string) =>
+    httpClient.get<BranchContributionDto>(`/branch-monitoring/${branchId}/contribution`, { params: { period, date } })
       .then((response) => response.data),
 };

@@ -50,3 +50,13 @@ export function useBranchActivity(branchId: string | undefined, period: Monitori
     refetchInterval: 15_000,
   });
 }
+
+// Điểm tỷ lệ đóng góp chi nhánh — backend cache 60s nên không cần refetch dày như quỹ.
+export function useBranchContribution(branchId: string | undefined, period: MonitoringPeriod, date: string) {
+  return useQuery({
+    queryKey: [...KEY, 'contribution', branchId, period, date],
+    queryFn: () => branchMonitoringApi.getContribution(branchId!, period, date),
+    enabled: Boolean(branchId),
+    refetchInterval: 60_000,
+  });
+}

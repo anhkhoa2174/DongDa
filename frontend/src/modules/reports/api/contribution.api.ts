@@ -55,7 +55,4 @@ export const contributionApi = {
     httpClient.get<ContributionReportDto>('/reports/contribution', { params }).then((r) => r.data),
 };
 
-export function formatContributionScore(score: number | null | undefined) {
-  if (score == null) return '—';
-  return score.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
+export { formatContributionScore } from '@/shared/utils/formatters';

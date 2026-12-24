@@ -13,6 +13,7 @@ import {
   useBranchActivity,
   useBranchFunds,
 } from '@/modules/branch-management/hooks/useBranchMonitoring';
+import { BranchContributionCard } from '@/modules/branch-management/components/BranchContributionCard';
 import { useAuthStore } from '@/modules/auth/model/auth.store';
 import { useTransactionShift } from '@/modules/transactions/hooks/useTransactionShift';
 import { getTransactionAccess } from '@/modules/transactions/model/transactionAccess';
@@ -161,6 +162,8 @@ export function BranchDashboardPage({ pageTitle, pageDescription }: { pageTitle:
         )}
 
         <KpiGrid items={kpis} loading={isActivityLoading} />
+
+        <BranchContributionCard branchId={branchId} date={dashboardDate} />
 
         <Row gutter={[16, 16]} align="stretch">
           <Col xs={24} xl={16} className="flex">
