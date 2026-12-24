@@ -75,6 +75,9 @@ export class GetContributionScoreUseCase {
       ...range,
       ...computeContribution(profit.rows.map((row) => ({
         id: row.id,
+        transactionNo: row.transactionNo,
+        typeLabel: row.typeLabel,
+        businessDate: row.businessDate,
         profitVnd: row.profitVnd,
         branch: { id: row.branchId, code: row.branchCode, name: row.branchName },
         createdBy: row.createdBy,

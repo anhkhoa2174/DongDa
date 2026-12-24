@@ -15,6 +15,9 @@
 
 export interface ContributionInput {
   id: string;
+  transactionNo: string;
+  typeLabel: string;
+  businessDate: string; // YYYY-MM-DD
   profitVnd: number | null;
   branch: { id: string; code: string; name: string };
   createdBy: { id: string; name: string } | null;
@@ -22,6 +25,9 @@ export interface ContributionInput {
 
 export interface ContributionTransaction {
   id: string;
+  transactionNo: string;
+  typeLabel: string;
+  businessDate: string;
   userId: string;
   branchId: string;
   profitVnd: number;
@@ -104,6 +110,9 @@ export function computeContribution(rows: ContributionInput[]): ContributionResu
     scorable,
     transactions: counted.map((row) => ({
       id: row.id,
+      transactionNo: row.transactionNo,
+      typeLabel: row.typeLabel,
+      businessDate: row.businessDate,
       userId: row.createdBy.id,
       branchId: row.branch.id,
       profitVnd: row.profitVnd,

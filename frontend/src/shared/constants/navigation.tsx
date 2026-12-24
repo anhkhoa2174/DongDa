@@ -101,6 +101,7 @@ export const navigationItems: AppMenuItem[] = [
     children: [
       { key: '/reports', label: 'Tổng quan', path: '/reports', requiredPermission: 'report.view' },
       { key: '/reports/profit', label: 'Báo cáo lợi nhuận', path: '/reports/profit', requiredPermission: 'report.view' },
+      { key: '/reports/contribution', label: 'Điểm đóng góp', path: '/reports/contribution', requiredPermission: 'report.contribution', allowedRoles: ['director'] },
       { key: '/reports/summary', label: 'Báo cáo tổng hợp', path: '/reports/summary', requiredPermission: 'report.view' },
     ],
     allowedRoles: ['director', 'accountant', 'auditor'],

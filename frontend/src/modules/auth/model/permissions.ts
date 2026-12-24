@@ -11,6 +11,7 @@ export type Permission =
   | 'debt.view'
   | 'debt.settle'
   | 'report.view'
+  | 'report.contribution'
   | 'shift.close'
   | 'shift.open'
   | 'transaction.view'
@@ -31,6 +32,8 @@ const backendPermissionMap: Record<Permission, string[]> = {
   'debt.view': ['capital-transfer:read'],
   'debt.settle': ['debt:settle'],
   'report.view': ['report:read'],
+  // Điểm tỷ lệ đóng góp cá nhân — chỉ Admin (backend: ADMIN = '*').
+  'report.contribution': ['report:contribution'],
   'shift.close': ['shift:close'],
   'shift.open': ['shift:open'],
   'transaction.view': ['transaction:read'],
@@ -42,7 +45,7 @@ const backendPermissionMap: Record<Permission, string[]> = {
 };
 
 const rolePermissions: Record<AppRole, Permission[]> = {
-  director: ['exchange_rate.view', 'exchange_rate.manage', 'exchange_rate.approve', 'fund.transfer', 'fund.view', 'audit_log.view', 'bank.view', 'debt.view', 'debt.settle', 'report.view', 'shift.close', 'transaction.view', 'transaction.create', 'transaction.update_open', 'transaction.void_open', 'transaction.adjust_closed'],
+  director: ['exchange_rate.view', 'exchange_rate.manage', 'exchange_rate.approve', 'fund.transfer', 'fund.view', 'audit_log.view', 'bank.view', 'debt.view', 'debt.settle', 'report.view', 'report.contribution', 'shift.close', 'transaction.view', 'transaction.create', 'transaction.update_open', 'transaction.void_open', 'transaction.adjust_closed'],
   accountant: ['exchange_rate.view', 'exchange_rate.manage', 'exchange_rate.approve', 'fund.transfer', 'fund.view', 'bank.view', 'debt.view', 'debt.settle', 'report.view', 'shift.close', 'transaction.view', 'transaction.create', 'transaction.update_open', 'transaction.void_open', 'transaction.adjust_closed'],
   branch: ['exchange_rate.view', 'fund.transfer', 'bank.view', 'shift.open', 'shift.close', 'transaction.view', 'transaction.create', 'transaction.request_change'],
   auditor: ['exchange_rate.view', 'fund.view', 'audit_log.view', 'bank.view', 'debt.view', 'report.view', 'transaction.view'],

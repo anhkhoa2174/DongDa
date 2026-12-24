@@ -8,7 +8,7 @@ const minh = { id: 'u-minh', name: 'Minh' };
 let seq = 0;
 const row = (branch: typeof A, createdBy: typeof lan | null, profitVnd: number | null): ContributionInput => {
   seq += 1;
-  return { id: `tx-${seq}`, branch, createdBy, profitVnd };
+  return { id: `tx-${seq}`, transactionNo: `GD${seq}`, typeLabel: 'Chuyển tiền', businessDate: '2026-12-10', branch, createdBy, profitVnd };
 };
 
 describe('computeContribution — điểm = LN GD ÷ LN toàn hệ thống × 100', () => {
